@@ -1,0 +1,25 @@
+// Offline cache. Bump VERSION on every release so phones pick up new files.
+const VERSION = 'people-notes-1.0.0';
+const FONTS = ['caveat-latin-500-normal', 'caveat-latin-ext-500-normal', 'caveat-latin-700-normal', 'caveat-latin-ext-700-normal',
+  'lora-latin-400-normal', 'lora-latin-ext-400-normal', 'lora-latin-400-italic', 'lora-latin-ext-400-italic',
+  'lora-latin-600-normal', 'lora-latin-ext-600-normal',
+  'space-grotesk-latin-400-normal', 'space-grotesk-latin-ext-400-normal', 'space-grotesk-latin-500-normal',
+  'space-grotesk-latin-ext-500-normal', 'space-grotesk-latin-600-normal', 'space-grotesk-latin-ext-600-normal'
+].map(f => `./fonts/${f}.woff2`);
+const FILES = ['./', './index.html', './manifest.webmanifest', './src/app.js', './src/app.css', './src/fonts.css',
+  './src/core.js', './src/store.js', './src/orbit.js',
+  './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', ...FONTS];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+// Cache first: after the first visit the app never needs the network.
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET') return;
+  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request)));
+});
