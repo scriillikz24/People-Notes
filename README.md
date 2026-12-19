@@ -49,8 +49,11 @@ deletes anything already on the phone. The app reminds you after 14 days.
 ## Updating the app
 
 Upload the changed files to the same repository and raise `VERSION` in
-`sw.js` (for example `people-notes-1.1.1`). Open the app twice: the first
-start fetches the update, the second uses it. Your notes are kept.
+`sw.js` and `APP_VERSION` in `src/app.js` (for example `1.1.2`). The next
+time the app opens it downloads the update in the background and reloads
+itself a moment later. If it doesn't, close it fully (swipe it away in the
+app switcher) and open it again. The backup screen shows which version is
+running. Your notes are kept.
 
 ## How it works
 

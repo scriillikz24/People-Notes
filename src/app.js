@@ -5,6 +5,8 @@ import * as core from './core.js';
 import * as store from './store.js';
 import { SIZE, C, YOU_R, DOT_R, RINGS, layout, placeLabels, radiusFor, formatSince, formatRhythm } from './orbit.js';
 
+// Keep in step with VERSION in sw.js; shown on the backup screen.
+const APP_VERSION = '1.1.1';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null };
 
@@ -495,6 +497,7 @@ function backupView() {
     <label class="btn outline big-btn file-btn">Restore from a backup file<input type="file" accept="application/json,.json" data-action="import"></label>
     <p class="small">Restoring adds what is in the file. Nothing already on this phone is deleted.</p>
     <p class="small" id="persist"></p>
+    <p class="small">App version ${APP_VERSION}</p>
   </main>`;
 }
 
@@ -731,5 +734,14 @@ render();
 
 // Offline cache only for the real install (https, not shown inside another page).
 if ('serviceWorker' in navigator && location.protocol === 'https:' && window.self === window.top) {
+  // When an update takes over, reload once so it shows now instead of on the
+  // next start. Not on the first install, and not while you are writing.
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloaded || document.querySelector('form')) return;
+    reloaded = true;
+    location.reload();
+  });
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
