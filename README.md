@@ -45,6 +45,12 @@ open or the app is in the background, and stops with Reduce Motion
 
 ## Look
 
+Apple-style throughout: glossy planets in the spirit of Apple's emoji
+(smooth gradients, a highlight facing the sun), Liquid Glass controls
+(round glass buttons, ✕ and ✓ on forms, a floating glass bar on pages),
+and a drawer that floats like an iOS 26 sheet and grows to full width as it
+opens.
+
 The sky behind the orbit follows the time of day: dawn 5–8, a brighter
 blue with a stronger sun by day, dusk 17–21, deep night otherwise. The
 notebook is ruled paper with a red margin line, a faint grain and washi

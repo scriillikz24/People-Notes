@@ -86,6 +86,7 @@ function measure() {
   S.peekH = S.peek.offsetHeight;
   S.minH = 30 + (S.stage.querySelector('.safe-probe')?.offsetHeight || 0);   // grabber + home bar
   S.yPeek = Math.max(S.yFull + 120, H - S.peekH);
+  S.cardH = S.card.offsetHeight;
   S.yMin = Math.max(S.yPeek + 40, H - S.minH);
 }
 
@@ -102,6 +103,12 @@ const target = mode => (mode === 'full' ? S.yFull : mode === 'min' ? S.yMin : S.
 function apply(y) {
   S.y = y;
   S.card.style.transform = `translate3d(0, ${(y - S.yFull).toFixed(2)}px, 0)`;
+  // Resting low it floats, inset with round corners like an iOS 26 sheet;
+  // opening, it grows to the screen's edges.
+  const lowness = clamp((y - S.yFull) / Math.max(1, S.yPeek - S.yFull));
+  const m = 8 * lowness, rad = 16 + 18 * lowness;
+  const bottom = Math.max(0, y + S.cardH - (window.innerHeight - m));
+  S.card.style.clipPath = `inset(0px ${m.toFixed(2)}px ${bottom.toFixed(2)}px ${m.toFixed(2)}px round ${rad.toFixed(1)}px)`;
   const span = Math.max(1, S.yPeek - S.yFull);
   const p = clamp((S.yPeek - y) / span);            // 0 resting low, 1 open
   S.base.style.transform = `translate3d(0, ${(p * 8).toFixed(2)}px, 0) scale(${(1 - 0.07 * p).toFixed(4)})`;

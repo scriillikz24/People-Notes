@@ -12,7 +12,7 @@ import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '1.9.1';
+const APP_VERSION = '2.0.0';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null };
 
@@ -57,6 +57,9 @@ const icon = {
   save: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>',
   gear: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   down: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+  // Larger strokes for the round glass buttons.
+  close: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>',
+  ok: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>',
   x: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   spark: '<svg class="spark-ico" width="13" height="13" viewBox="-6 -6 12 12" aria-hidden="true"><path d="M0 -6 L1.6 -1.6 L6 0 L1.6 1.6 L0 6 L-1.6 1.6 L-6 0 L-1.6 -1.6 Z" fill="currentColor"/></svg>'
@@ -193,7 +196,7 @@ function baseView(state, rows) {
   const fus = core.followUps(state, today()).filter(f => !snoozed.has(f.person.id));
   const n = store.daysSinceBackup();
   const nudge = rows.length >= 3 && (n === null || n >= 14)
-    ? `<a class="nudge" href="#/backup">${icon.save}<span>${esc(n === null ? t('backupNudge') : t('lastBackupAgo', { n }))}</span></a>` : '';
+    ? `<a class="nudge glass-chip" href="#/backup">${icon.save}<span>${esc(n === null ? t('backupNudge') : t('lastBackupAgo', { n }))}</span></a>` : '';
   return `<header class="bar">
       <span class="kicker">${esc(t('kicker'))}</span>
       <span class="bar-actions">
@@ -304,8 +307,8 @@ function personPane(state, id) {
   // Lit from the upper left, like a portrait.
   const body = planetBody(type, R, { glow: look.glow }).replace('<g class="shade">', '<g class="shade" transform="rotate(-135)">');
   return `<div class="page-top">
-      <a class="circle-btn" href="#/" aria-label="${esc(t('closeAria'))}">${icon.down}</a>
-      <a class="circle-btn" href="#/p/${esc(id)}/edit" aria-label="${esc(t('editAria', { name: person.name }))}">${icon.pen}</a>
+      <a class="glass-btn small" href="#/" aria-label="${esc(t('closeAria'))}">${icon.down}</a>
+      <a class="glass-btn small" href="#/p/${esc(id)}/edit" aria-label="${esc(t('editAria', { name: person.name }))}">${icon.pen}</a>
     </div>
     <div class="hero"><svg class="hero-planet" viewBox="-80 -54 160 108" data-id="${esc(id)}" data-r="${R.toFixed(2)}" aria-hidden="true">
       <g class="hero-body">${body}${moons(look.moons, R)}</g></svg></div>
@@ -319,10 +322,10 @@ function personPane(state, id) {
     <h2 class="label pages-h">${esc(t('pagesH'))}</h2>
     <ol class="entries">${list}</ol>
     ${facts}
-    <div class="actions">
-      <a class="btn outline" href="#/p/${esc(id)}/note">${esc(t('justNote'))}</a>
+    <div class="actions"><div class="glass-bar">
+      <a class="btn clear" href="#/p/${esc(id)}/note">${esc(t('justNote'))}</a>
       <a class="btn ink" href="#/p/${esc(id)}/talk">${esc(t('weTalked'))}</a>
-    </div>`;
+    </div></div>`;
 }
 
 // ---------- cards over everything (forms and settings) ----------
@@ -331,13 +334,13 @@ function personPane(state, id) {
 function cardBar({ parent, title = '', right = '' }) {
   return `<div class="modal-bar">
       <div class="navbar">
-        <a class="nav-btn" href="${esc(parent)}">${esc(t('cancel'))}</a>
+        <a class="glass-btn" href="${esc(parent)}" aria-label="${esc(t('cancel'))}">${icon.close}</a>
         <span class="nav-title">${esc(title)}</span>
         ${right || '<span></span>'}
       </div>
     </div>`;
 }
-const saveBtn = (form, label = t('save')) => `<button class="nav-btn strong" type="submit" form="${form}">${esc(label)}</button>`;
+const saveBtn = (form, label = t('save')) => `<button class="glass-btn tinted" type="submit" form="${form}" aria-label="${esc(label)}">${icon.ok}</button>`;
 
 // Segmented control, iOS-style; the radios stay real radios.
 function seg(name, opts, cur, legend) {
@@ -495,7 +498,7 @@ function settingsCard(state) {
   const last = n === null ? t('never') : n === 0 ? t('todayWord') : t('agoWord', { since: formatSince(n) });
   return { parent: '#/', html: `<div class="modal-bar"><div class="navbar">
         <span></span><span class="nav-title">${esc(t('settings'))}</span>
-        <a class="nav-btn strong" href="#/">${esc(t('done'))}</a>
+        <a class="glass-btn tinted" href="#/" aria-label="${esc(t('done'))}">${icon.ok}</a>
       </div></div>
     <h1 class="hand title-hand">${esc(t('settings'))}</h1>
     <h2 class="group-h">${esc(t('titleBackup'))}</h2>
