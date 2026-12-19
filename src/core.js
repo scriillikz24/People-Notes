@@ -7,6 +7,8 @@
 export const SCHEMA = 2;
 export const GROUPS = ['family', 'friends', 'work', 'other'];
 export const CHANNELS = ['call', 'text', 'meet', 'other'];
+// Planet kinds a person can be drawn as (null = picked from their id).
+export const PLANETS = ['earth', 'mars', 'jupiter', 'saturn', 'neptune', 'uranus', 'venus', 'mercury'];
 const DAY = 86400000;
 
 // A follow-up sparks on the orbit for this many days after its date.
@@ -49,6 +51,8 @@ export function addPerson(state, input, now = Date.now()) {
     group: GROUPS.includes(input.group) ? input.group : 'friends',
     cadenceDays: clampCadence(input.cadenceDays),
     birthday: validBirthday(input.birthday),
+    planet: validPlanet(input.planet),
+    knownSince: validYear(input.knownSince, now),
     archived: false,
     createdAt: new Date(now).toISOString(),
     updatedAt: new Date(now).toISOString()
@@ -66,6 +70,8 @@ export function updatePerson(state, id, patch, now = Date.now()) {
       if ('group' in patch && GROUPS.includes(patch.group)) next.group = patch.group;
       if ('cadenceDays' in patch) next.cadenceDays = clampCadence(patch.cadenceDays);
       if ('birthday' in patch) next.birthday = validBirthday(patch.birthday);
+      if ('planet' in patch) next.planet = validPlanet(patch.planet);
+      if ('knownSince' in patch) next.knownSince = validYear(patch.knownSince, now);
       if ('archived' in patch) next.archived = !!patch.archived;
       return next;
     })
@@ -83,6 +89,13 @@ export function removePerson(state, id) {
     facts: state.facts.filter(f => f.personId !== id),
     snoozes
   };
+}
+
+const validPlanet = p => (PLANETS.includes(p) ? p : null);
+// A year you have known them since: 1900 … this year.
+function validYear(y, now = Date.now()) {
+  const v = Number(y);
+  return Number.isInteger(v) && v >= 1900 && v <= new Date(now).getUTCFullYear() ? v : null;
 }
 
 function clampCadence(n) {
@@ -316,6 +329,21 @@ export function upcomingBirthdays(state, today = Date.now(), withinDays = 30) {
   return out.sort((a, b) => a.inDays - b.inDays);
 }
 
+// ---------- what a planet shows ----------
+
+// Whole years you have known them: from "known since" if set, else from when
+// they were added to the app.
+export function yearsKnown(person, today = Date.now()) {
+  if (person.knownSince) return Math.max(0, new Date(today).getUTCFullYear() - person.knownSince);
+  return Math.max(0, Math.floor((Date.parse(isoDay(today)) - Date.parse(person.createdAt.slice(0, 10))) / (365.25 * DAY)));
+}
+
+// Talks in the last 90 days.
+export function recentTalks(state, personId, today = Date.now(), days = 90) {
+  const from = isoDay(Date.parse(isoDay(today)) - days * DAY);
+  return state.entries.filter(e => e.personId === personId && e.kind === 'talk' && e.date > from).length;
+}
+
 // ---------- backup ----------
 
 export function exportJson(state, now = Date.now()) {
@@ -340,6 +368,7 @@ export function parseBackup(text) {
   const people = rawPeople.map(p => ({
     id: p.id, name: clean(p.name, 60), group: GROUPS.includes(p.group) ? p.group : 'friends',
     cadenceDays: clampCadence(p.cadenceDays), birthday: validBirthday(p.birthday),
+    planet: validPlanet(p.planet), knownSince: validYear(p.knownSince),
     archived: !!p.archived, createdAt: isoTime(p.createdAt, new Date(0).toISOString()),
     updatedAt: isoTime(p.updatedAt, isoTime(p.createdAt, new Date(0).toISOString()))
   }));

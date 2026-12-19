@@ -14,6 +14,14 @@ function hash(id) {
 }
 // Different bits from the orbit angle's hash, so kind and place don't correlate.
 export const typeFor = id => TYPES[(hash(id + '·planet') >>> 3) % TYPES.length];
+// The planet a person is drawn as: their own pick, else one from their id.
+export const planetOf = person => (TYPES.includes(person.planet) ? person.planet : typeFor(person.id));
+
+// Rings for the years you have known them: 1 from a year, 2 from 3, 3 from 7, 4 from 15.
+export const ringsFor = years => (years >= 15 ? 4 : years >= 7 ? 3 : years >= 3 ? 2 : years >= 1 ? 1 : 0);
+// Atmosphere for how often you talked in the last 3 months.
+export const glowFor = talks => (talks >= 6 ? 1 : talks >= 3 ? 0.65 : talks >= 1 ? 0.35 : 0);
+const GLOW = { earth: '#7FB2FF', mars: '#FF9A6B', jupiter: '#F6C996', saturn: '#F3DEAA', neptune: '#7F9DFF', uranus: '#A6F0F4', venus: '#FFE3A2', mercury: '#DDD6CC' };
 
 // Saturn's ring, as an even-odd band (outer ellipse minus inner).
 const ring = (rx, ry, rx2, ry2) => `M${-rx},0a${rx},${ry} 0 1,0 ${2 * rx},0a${rx},${ry} 0 1,0 ${-2 * rx},0ZM${-rx2},0a${rx2},${ry2} 0 1,0 ${2 * rx2},0a${rx2},${ry2} 0 1,0 ${-2 * rx2},0Z`;
@@ -41,6 +49,8 @@ export function defs() {
     <radialGradient id="pn-halo" r="0.5">
       <stop offset="0" stop-color="#FFB45A" stop-opacity="0.09"/><stop offset="1" stop-color="#FFB45A" stop-opacity="0"/>
     </radialGradient>
+    ${TYPES.map(t => `<radialGradient id="pn-glow-${t}" r="0.5"><stop offset="0.5" stop-color="${GLOW[t]}" stop-opacity="0.6"/><stop offset="0.72" stop-color="${GLOW[t]}" stop-opacity="0.2"/><stop offset="1" stop-color="${GLOW[t]}" stop-opacity="0"/></radialGradient>`).join('')}
+    <radialGradient id="pn-moon" cx="0.4" cy="0.35" r="0.65"><stop offset="0" stop-color="#F4F2EE"/><stop offset="1" stop-color="#9C978F"/></radialGradient>
     <linearGradient id="pn-g-earth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4C8FE8"/><stop offset="1" stop-color="#1F4BA5"/></linearGradient>
     <linearGradient id="pn-g-mars" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E2814A"/><stop offset="1" stop-color="#A9452A"/></linearGradient>
     <linearGradient id="pn-g-neptune" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5E8FF0"/><stop offset="1" stop-color="#2944A8"/></linearGradient>
@@ -160,12 +170,50 @@ export function sun(cx, cy, r, label) {
   </g>`;
 }
 
-// One planet's body at the origin, radius R. The caller moves it into place
-// and turns the shade layer toward the sun.
-export function planetBody(type, R, dim = 0) {
-  return `<g transform="scale(${R.toFixed(2)})"><use href="#pn-${type}"/></g>
-    <g class="shade"><circle r="${R.toFixed(2)}" fill="url(#pn-shade)"/></g>
-    ${dim > 0 ? `<circle r="${R.toFixed(2)}" fill="#05070F" opacity="${dim.toFixed(2)}"/>` : ''}`;
+// Thin rings for the years known, tilted like Saturn's. The back half is
+// drawn behind the planet, the front half over it.
+function yearRings(type, R, n, front) {
+  if (!n) return '';
+  const start = type === 'saturn' ? 2.35 : 1.55;
+  let out = '';
+  for (let i = 0; i < n; i++) {
+    const rx = start + 0.2 * i;
+    out += `<ellipse class="yr-ring" rx="${rx.toFixed(2)}" ry="${(rx * 0.26).toFixed(3)}"/>`;
+  }
+  return `<g transform="scale(${R.toFixed(2)}) rotate(-20)"${front ? ' clip-path="url(#pn-lower)"' : ''} class="yr-rings">${out}</g>`;
+}
+
+// One planet at the origin, radius R. The caller moves it into place and
+// turns the shade layer toward the sun.
+// rings: years known (0–4) · glow: recent talks (0–1) · dim: far from the sun (0–0.5)
+export function planetBody(type, R, { dim = 0, rings = 0, glow = 0 } = {}) {
+  const r = R.toFixed(2);
+  return `${glow > 0 ? `<circle class="glow" r="${(R * 1.6).toFixed(2)}" fill="url(#pn-glow-${type})" opacity="${glow}"/>` : ''}
+    ${yearRings(type, R, rings, false)}
+    <g transform="scale(${r})"><use href="#pn-${type}"/></g>
+    <g class="shade"><circle r="${r}" fill="url(#pn-shade)"/></g>
+    ${dim > 0 ? `<circle r="${r}" fill="#05070F" opacity="${dim.toFixed(2)}"/>` : ''}
+    ${yearRings(type, R, rings, true)}`;
+}
+
+// Where moon k of n is at angle phi: a tilted circle around the planet.
+// behind: on the far side and covered by the planet.
+export function moonPos(R, phi) {
+  const d = R * 1.45 + 2, a = -20 * Math.PI / 180;
+  const x0 = d * Math.cos(phi), y0 = d * 0.34 * Math.sin(phi);
+  const x = x0 * Math.cos(a) - y0 * Math.sin(a), y = x0 * Math.sin(a) + y0 * Math.cos(a);
+  return { x, y, behind: Math.sin(phi) < 0 && Math.hypot(x, y) < R + 1 };
+}
+export const moonSize = R => Math.max(1.8, R * 0.17);
+export const moonStart = (k, n) => (k / n) * 2 * Math.PI + 0.6;
+
+// Moons for the open questions (up to 3); a follow-up whose day has come is gold.
+export function moons(list, R) {
+  if (!list.length) return '';
+  return `<g class="moons">${list.slice(0, 3).map((m, k, all) => {
+    const p = moonPos(R, moonStart(k, all.length));
+    return `<circle class="moon${m.gold ? ' gold' : ''}" r="${moonSize(R).toFixed(2)}" cx="${p.x.toFixed(2)}" cy="${p.y.toFixed(2)}" data-k="${k}" data-n="${all.length}"${p.behind ? ' opacity="0"' : ''}/>`;
+  }).join('')}</g>`;
 }
 
 // The farther out, the less sunlight: nothing inside "due", up to 0.5 far out.

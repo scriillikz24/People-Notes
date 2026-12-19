@@ -22,7 +22,7 @@ const S = {
   peekId: null, fullId: null, fullHtml: '', baseHtml: '', peekHtml: '',
   modal: null, modalKey: null
 };
-let hooks = { navigate: () => {}, fullFor: () => '', onLow: () => {} };
+let hooks = { navigate: () => {}, fullFor: () => '', onLow: () => {}, onProgress: () => {} };
 
 // ---------- spring ----------
 
@@ -111,6 +111,7 @@ function apply(y) {
   const tuck = clamp((y - S.yPeek) / Math.max(1, S.yMin - S.yPeek));   // 0 drawer, 1 tucked away
   S.peek.style.opacity = Math.min(clamp(1 - p / 0.2), clamp(1 - tuck * 1.6)).toFixed(3);
   if (S.orbit) S.orbit.style.transform = `translate3d(0, ${(tuck * (S.peekH - S.minH) / 2).toFixed(2)}px, 0)`;
+  hooks.onProgress(p, S.fullId);
   S.full.style.opacity = clamp((p - 0.2) / 0.38).toFixed(3);
 }
 

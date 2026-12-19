@@ -6,12 +6,13 @@ import * as core from './core.js';
 import * as store from './store.js';
 import * as sheet from './sheet.js';
 import * as sky from './sky.js';
-import { defs as planetDefs, stars, sun, planetBody, typeFor, SCALE, dimFor } from './planets.js';
+import { defs as planetDefs, stars, sun, planetBody, moons, planetOf, typeFor, ringsFor, glowFor, SCALE, dimFor, TYPES } from './planets.js';
+import * as hero from './hero.js';
 import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '1.7.1';
+const APP_VERSION = '1.8.0';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null };
 
@@ -73,6 +74,16 @@ function lastWords(state, id) {
 
 // ---------- the orbit ----------
 
+// Rings (years known), glow (recent talks) and moons (open questions) for a person.
+function planetLook(state, person) {
+  const td = today();
+  return {
+    rings: ringsFor(core.yearsKnown(person, td)),
+    glow: glowFor(core.recentTalks(state, person.id, td)),
+    moons: core.openAsks(state, person.id, td).map(x => ({ gold: x.phase === 'ready' }))
+  };
+}
+
 function orbitSvg(state, rows, sparks = new Set()) {
   const pts = layout(rows.map(r => ({ id: r.person.id, ratio: r.status.ratio })));
   const byId = Object.fromEntries(pts.map(p => [p.id, p]));
@@ -80,8 +91,9 @@ function orbitSvg(state, rows, sparks = new Set()) {
   // the first paint, so the markup stays the same while planets move.
   const planets = rows.map(({ person, status }) => {
     const p = byId[person.id];
-    const type = typeFor(person.id);
+    const type = planetOf(person);
     const R = DOT_R * SCALE[type];
+    const look = planetLook(state, person);
     const far = status.level === 'drifting' || status.level === 'due';
     const when = (status.neverLogged ? t('noTalks') : t('sinceTalked', { n: status.daysSince }))
       + (sparks.has(person.id) ? t('followAria') : '');
@@ -90,7 +102,7 @@ function orbitSvg(state, rows, sparks = new Set()) {
     return `<a href="#/p/${esc(person.id)}" class="planet${far ? ' far' : ''}" aria-label="${esc(person.name)}, ${when}">
       <g class="pl" data-id="${esc(person.id)}" data-r="${p.r.toFixed(2)}" data-a="${p.a.toFixed(4)}" data-size="${R.toFixed(2)}" transform="translate(${C} ${C})">
         <circle r="${Math.max(R + 8, 22)}" class="hit"/>
-        <g class="body">${planetBody(type, R, dimFor(status.ratio))}</g>
+        <g class="body">${planetBody(type, R, { dim: dimFor(status.ratio), rings: look.rings, glow: look.glow })}${moons(look.moons, R)}</g>
         ${spark}
         <text y="${(R + (type === 'saturn' ? 19 : 16)).toFixed(1)}" text-anchor="middle" class="dot-name">${esc(shortName(person.name))}</text>
       </g>
@@ -275,12 +287,18 @@ function personPane(state, id) {
       <p class="hand">${e.text ? esc(e.text) : `<span class="faint">${esc(t('nothingWritten'))}</span>`}</p>
     </li>`).join('') : `<li class="hand faint">${esc(t('noPages'))}</li>`;
   const facts = person.birthday ? `<p class="fact">${icon.cal} ${esc(t('birthday', { date: birthdayText(person.birthday) }))}</p>` : '';
-  return `<div class="page-head">
-      <h1 class="hand name">${esc(person.name)}</h1>
-      <a class="circle-btn" href="#/p/${esc(id)}/edit" aria-label="${esc(t('editAria', { name: person.name }))}">${icon.pen}</a>
+  const type = planetOf(person), look = planetLook(state, person), R = HERO_R * SCALE[type];
+  // Lit from the upper left, like a portrait.
+  const body = planetBody(type, R, { rings: look.rings, glow: look.glow }).replace('<g class="shade">', '<g class="shade" transform="rotate(-135)">');
+  return `<div class="page-top">
       <a class="circle-btn" href="#/" aria-label="${esc(t('closeAria'))}">${icon.down}</a>
+      <a class="circle-btn" href="#/p/${esc(id)}/edit" aria-label="${esc(t('editAria', { name: person.name }))}">${icon.pen}</a>
     </div>
+    <div class="hero"><svg class="hero-planet" viewBox="-80 -54 160 108" data-id="${esc(id)}" data-r="${R.toFixed(2)}" aria-hidden="true">
+      <g class="hero-body">${body}${moons(look.moons, R)}</g></svg></div>
+    <div class="page-head"><h1 class="hand name">${esc(person.name)}</h1></div>
     <p class="page-meta">${esc(t('group_' + person.group))} · ${esc(t('talkRhythm', { rhythm: formatRhythm(person.cadenceDays) }))}</p>
+    <p class="page-meta sub">${esc(t('knownFor', { n: core.yearsKnown(person, today()) }))} · ${esc(t('talksRecent', { n: core.recentTalks(state, id, today()) }))}</p>
     ${stripSvg(status, { paper: true })}
     ${toastHtml(' light')}
     ${asksSticky(state, person)}
@@ -413,11 +431,18 @@ function factCard(state, id, factId) {
 }
 
 const RHYTHMS = [7, 14, 21, 30, 60, 90];
+const HERO_R = 26;     // planet radius in the page header (viewBox units)
+
+// A small planet for the picker, lit from the upper left.
+function planetTile(type, size = 11) {
+  const R = size * SCALE[type];
+  return `<svg viewBox="-26 -17 52 34" aria-hidden="true">${planetBody(type, R).replace('<g class="shade">', '<g class="shade" transform="rotate(-135)">')}</svg>`;
+}
 const LAST = ['0', '5', '20', '60', ''];
 
 function personCard(state, id) {
   const person = id ? state.people.find(p => p.id === id) : null;
-  const p = person || { name: '', group: 'friends', cadenceDays: 30, birthday: null };
+  const p = person || { name: '', group: 'friends', cadenceDays: 30, birthday: null, planet: null, knownSince: null };
   const [bm, bd] = p.birthday ? p.birthday.split('-').map(Number) : [0, 0];
   const chips = (name, opts, cur) => `<div class="chips">${opts.map(([v, l]) => `<label class="chip"><input type="radio" name="${name}" value="${v}"${String(cur) === String(v) ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('')}</div>`;
   const custom = RHYTHMS.includes(p.cadenceDays) ? [] : [[p.cadenceDays, t('customDays', { n: p.cadenceDays })]];
@@ -431,6 +456,15 @@ function personCard(state, id) {
       <div class="field"><span class="label">${esc(t('whoAre'))}</span>${seg('group', ['family', 'friends', 'work', 'other'].map(g => [g, t('group_' + g)]), p.group, t('whoAre'))}</div>
       <fieldset class="field"><legend class="label">${esc(t('howOften'))}</legend>${chips('cadence', [...RHYTHMS.map(v => [v, t('r' + v)]), ...custom], p.cadenceDays)}</fieldset>
       ${person ? '' : `<fieldset class="field"><legend class="label">${esc(t('lastTalk'))}</legend>${chips('last', LAST.map(v => [v, t('last_' + (v || 'none'))]), '')}</fieldset>`}
+      <fieldset class="field"><legend class="label">${esc(t('planetLabel'))}</legend>
+        <div class="planet-pick">
+          <label class="pp"><input type="radio" name="planet" value=""${p.planet ? '' : ' checked'}><span class="pp-tile">${id ? planetTile(typeFor(id)) : '<svg viewBox="-26 -17 52 34" aria-hidden="true"><circle r="10" class="pp-auto"/><text y="4" text-anchor="middle" class="pp-q">?</text></svg>'}<span>${esc(t('planetAuto'))}</span></span></label>
+          ${TYPES.map(ty => `<label class="pp"><input type="radio" name="planet" value="${ty}"${p.planet === ty ? ' checked' : ''}><span class="pp-tile">${planetTile(ty)}<span>${esc(t('p_' + ty))}</span></span></label>`).join('')}
+        </div>
+        <p class="hint-plain">${esc(t('planetHint'))}</p>
+      </fieldset>
+      <label class="field inline"><span class="label">${esc(t('knownSinceLabel'))}</span>
+        <select name="knownSince"><option value="">—</option>${Array.from({ length: new Date().getFullYear() - 1949 }, (_, i) => new Date().getFullYear() - i).map(y => `<option${p.knownSince === y ? ' selected' : ''}>${y}</option>`).join('')}</select></label>
       <fieldset class="field"><legend class="label">${esc(t('birthdayLabel'))}</legend>
         <div class="row">
           <select name="bday" aria-label="${esc(t('day'))}"><option value="">${esc(t('day'))}</option>${Array.from({ length: 31 }, (_, i) => `<option${bd === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select>
@@ -522,6 +556,7 @@ function render({ force = false } = {}) {
       labels: { open: t('openAria'), close: t('closeAria'), show: t('showAria') }
     });
     sky.attach(app.querySelector('.base .orbit'), { moved: ui.move });
+    sky.attachHero(app.querySelector('.full .hero-planet'));
     sheet.setModal(card ? { key: location.hash, ...card } : null, { force });
   } catch (err) {
     if (!(err instanceof store.StoreError)) throw err;
@@ -634,7 +669,8 @@ app.addEventListener('submit', guarded(e => {
     if (!!m !== !!d) { showError(form, t('errBirthdayBoth')); return; }
     const birthday = m && d ? `${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : null;
     if (birthday && !core.addPerson(core.emptyState(), { name: 'x', birthday }).people[0].birthday) { showError(form, t('errBirthdayDate')); return; }
-    const data = { name, group: f.get('group'), cadenceDays: Number(f.get('cadence')), birthday };
+    const data = { name, group: f.get('group'), cadenceDays: Number(f.get('cadence')), birthday,
+      planet: f.get('planet') || null, knownSince: f.get('knownSince') || null };
     if (id) {
       store.commit(s => core.updatePerson(s, id, data));
       go('#/p/' + id);
@@ -732,6 +768,8 @@ sheet.initSheet({
   navigate: go,
   // Filled in as soon as the drawer starts moving up, so the page is there.
   fullFor: id => { try { return personPane(store.load(), id); } catch { return ''; } },
+  // The person's planet flies between its orbit and the page with the card.
+  onProgress: (p, id) => hero.progress(p, id),
   // Tucked away or not: kept for the next time the app opens.
   onLow: mode => { try { store.setMeta({ sheetLow: mode }); } catch { /* full storage */ } }
 });

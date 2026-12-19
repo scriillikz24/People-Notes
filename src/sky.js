@@ -15,6 +15,7 @@
 // and with Reduce Motion it draws them once and stays still.
 
 import { C, SIZE } from './orbit.js';
+import { moonPos, moonStart } from './planets.js';
 
 const PERIOD = 46;    // seconds per orbit at r = 60; Kepler scales the rest
 const R0 = 60;
@@ -26,6 +27,21 @@ const MAX_SPIN = 7;        // rad/s
 const phase = new Map();   // id → angle (radians), kept while the app is open
 let svg = null, items = [], groups = [], raf = 0, last = 0, checkIn = 0, visible = true;
 let drag = null, swallowClickUntil = 0, listening = false;
+let heroSvg = null, heroMoons = [], heroR = 0, heroVisible = false;
+let moonClock = 0, heroClock = 0;
+const MOON_PERIOD = 7;     // seconds per moon orbit (the inner moon; others a bit slower)
+
+// Moons circle their planet on a tilted orbit; on the far side they hide
+// behind it.
+function placeMoons(list, R, clock) {
+  for (const m of list) {
+    const p = moonPos(R, moonStart(m.k, m.n) + clock * 2 * Math.PI / (MOON_PERIOD * (1 + 0.35 * m.k)));
+    m.el.setAttribute('cx', p.x.toFixed(2));
+    m.el.setAttribute('cy', p.y.toFixed(2));
+    m.el.setAttribute('opacity', p.behind ? '0' : '1');
+  }
+}
+const moonsOf = root => [...root.querySelectorAll('.moon')].map(el => ({ el, k: +el.dataset.k, n: +el.dataset.n }));
 
 const omega = r => (2 * Math.PI) / (PERIOD * Math.pow(Math.max(r, 30) / R0, 1.5));
 
@@ -109,9 +125,14 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if ((checkIn -= dt) <= 0) {
     checkIn = 0.4;
-    visible = !document.hidden && !document.querySelector('.card.open, .stage.covered');
+    const covered = document.hidden || !!document.querySelector('.stage.covered');
+    const open = !!document.querySelector('.card.open');
+    visible = !covered && !open;
+    heroVisible = !covered && open && !!heroSvg?.isConnected;
   }
+  if (heroVisible) { heroClock += dt; placeMoons(heroMoons, heroR, heroClock); }
   if (visible) {
+    moonClock += dt;
     const fade = Math.exp(-dt / SPIN_FADE);
     for (const it of items) {
       if (!it.held) {
@@ -125,7 +146,7 @@ function frame(now) {
       if (it.r !== it.target) { it.r += (it.target - it.r) * Math.min(1, dt * 2.2); if (Math.abs(it.r - it.target) < 0.05) it.r = it.target; }
     }
     for (const g of groups) collide(g);
-    for (const it of items) place(it);
+    for (const it of items) { place(it); if (it.moons.length) placeMoons(it.moons, it.size, moonClock); }
   }
   raf = requestAnimationFrame(frame);
 }
@@ -141,7 +162,7 @@ export function attach(el, { moved } = {}) {
       const old = items.find(it => it.id === id);
       const target = +g.dataset.r;
       if (!phase.has(id)) phase.set(id, +g.dataset.a);
-      return { id, el: g, link: g.closest('.planet'), shade: g.querySelector('.shade'), target, size: +g.dataset.size, r: old ? old.r : target, w: 0, nudge: 0, boost: old ? old.boost : 0, held: false };
+      return { id, el: g, link: g.closest('.planet'), shade: g.querySelector('.shade'), moons: moonsOf(g), target, size: +g.dataset.size, r: old ? old.r : target, w: 0, nudge: 0, boost: old ? old.boost : 0, held: false };
     });
     groupSpeeds();
   }
@@ -150,7 +171,7 @@ export function attach(el, { moved } = {}) {
     if (it && moved.r > it.target) it.r = moved.r;
   }
   listen();
-  for (const it of items) place(it);
+  for (const it of items) { place(it); if (it.moons.length) placeMoons(it.moons, it.size, moonClock); }
   if (reduced()) {
     for (const it of items) { it.r = it.target; place(it); }
     return;
@@ -239,4 +260,36 @@ function listen() {
   document.addEventListener('click', e => {
     if (Date.now() < swallowClickUntil && e.target.closest?.('.planet')) { e.preventDefault(); e.stopPropagation(); }
   }, true);
+}
+
+// ---------- the page header's planet ----------
+
+// The big planet at the top of a person's page: its moons keep circling
+// while the page is open.
+export function attachHero(el) {
+  heroSvg = el || null;
+  heroMoons = el ? moonsOf(el) : [];
+  heroR = el ? +el.dataset.r : 0;
+  if (heroMoons.length) placeMoons(heroMoons, heroR, heroClock);
+  if (el && !raf && !reduced()) { last = performance.now(); raf = requestAnimationFrame(frame); }
+}
+
+// ---------- for the flight between orbit and page ----------
+
+// Where a person's planet is on screen now: centre, radius in px, and the
+// angle the sunlight comes from.
+export function planetScreen(id) {
+  const it = items.find(x => x.id === id);
+  const b = svg?.getBoundingClientRect();
+  if (!it || !b || !b.width) return null;
+  const k = Math.min(b.width, b.height) / SIZE;
+  const a = phase.get(id);
+  const px = C + it.r * Math.cos(a), py = C + it.r * Math.sin(a);
+  return { x: b.left + b.width / 2 + (px - C) * k, y: b.top + b.height / 2 + (py - C) * k, r: it.size * k,
+    light: Math.atan2(C - py, C - px) * 180 / Math.PI };
+}
+
+// Hide a planet on its orbit while its copy is flying.
+export function hide(id, on) {
+  items.find(x => x.id === id)?.el.classList.toggle('flying', on);
 }
