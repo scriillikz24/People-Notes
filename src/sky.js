@@ -4,6 +4,11 @@
 // distance move together, so they never pass through each other. The lit
 // side of each planet always faces the sun.
 //
+// A planet can be grabbed and dragged around its own orbit (its distance
+// means something, so it stays on it). Let go mid-swipe and it keeps the
+// spin, slowing back to its own pace; planets sharing an orbit push each
+// other along like beads on a ring. A tap still opens the person's page.
+//
 // The orbit's markup only places planets at the centre; this module puts
 // them on their orbits before the first paint and keeps them moving. It
 // pauses when the orbit is hidden (page open, a form up, app in background)
@@ -15,8 +20,12 @@ const PERIOD = 46;    // seconds per orbit at r = 60; Kepler scales the rest
 const R0 = 60;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+const SPIN_FADE = 1.4;      // seconds for a flung planet's extra spin to fade
+const MAX_SPIN = 7;        // rad/s
+
 const phase = new Map();   // id → angle (radians), kept while the app is open
-let svg = null, items = [], raf = 0, last = 0, checkIn = 0, visible = true;
+let svg = null, items = [], groups = [], raf = 0, last = 0, checkIn = 0, visible = true;
+let drag = null, swallowClickUntil = 0, listening = false;
 
 const omega = r => (2 * Math.PI) / (PERIOD * Math.pow(Math.max(r, 30) / R0, 1.5));
 
@@ -33,11 +42,13 @@ function place(it) {
 function groupSpeeds() {
   const sorted = [...items].sort((a, b) => a.target - b.target);
   let group = [];
+  groups = [];
   const flush = () => {
     if (!group.length) return;
     const w = omega(group.reduce((s, it) => s + it.target, 0) / group.length);
-    for (const it of group) it.w = w;
+    for (const it of group) { it.w = w; it.group = group; }
     spread(group);
+    groups.push(group);
     group = [];
   };
   for (const it of sorted) {
@@ -66,6 +77,32 @@ function spread(group) {
 }
 const norm = a => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
 
+// Planets on one orbit can't overlap: when two touch, they push apart and
+// share their extra spin (like beads on a ring). A held planet doesn't move.
+function collide(group) {
+  if (group.length < 2) return;
+  const byA = [...group].sort((a, b) => norm(phase.get(a.id)) - norm(phase.get(b.id)));
+  const n = byA.length;
+  for (let i = 0; i < (n === 2 ? 2 : n); i++) {
+    const a = byA[i], b = byA[(i + 1) % n];
+    let gap = norm(phase.get(b.id)) - norm(phase.get(a.id));
+    if (gap < 0) gap += 2 * Math.PI;
+    const need = (a.size + b.size + 10) / ((a.r + b.r) / 2);
+    if (gap >= need) continue;
+    const over = need - gap;
+    if (a.held && b.held) continue;
+    if (a.held) phase.set(b.id, phase.get(b.id) + over);
+    else if (b.held) phase.set(a.id, phase.get(a.id) - over);
+    else { phase.set(a.id, phase.get(a.id) - over / 2); phase.set(b.id, phase.get(b.id) + over / 2); }
+    // Coming together: share the spin.
+    if (a.boost > b.boost || a.held || b.held) {
+      const shared = a.held ? Math.max(0, b.boost) : b.held ? Math.min(0, a.boost) : (a.boost + b.boost) / 2;
+      if (!a.held) a.boost = shared;
+      if (!b.held) b.boost = shared;
+    }
+  }
+}
+
 function frame(now) {
   raf = 0;
   if (!svg || !svg.isConnected) { svg = null; items = []; return; }
@@ -75,14 +112,20 @@ function frame(now) {
     visible = !document.hidden && !document.querySelector('.card.open, .stage.covered');
   }
   if (visible) {
+    const fade = Math.exp(-dt / SPIN_FADE);
     for (const it of items) {
-      let a = phase.get(it.id) + it.w * dt;
-      if (it.nudge) { const step = it.nudge * Math.min(1, dt * 2.5); a += step; it.nudge -= step; if (Math.abs(it.nudge) < 1e-4) it.nudge = 0; }
-      phase.set(it.id, a);
+      if (!it.held) {
+        let a = phase.get(it.id) + (it.w + it.boost) * dt;
+        if (it.nudge) { const step = it.nudge * Math.min(1, dt * 2.5); a += step; it.nudge -= step; if (Math.abs(it.nudge) < 1e-4) it.nudge = 0; }
+        phase.set(it.id, a);
+        it.boost *= fade;
+        if (Math.abs(it.boost) < 0.005) it.boost = 0;
+      }
       // Moving to a new orbit (after a talk): ease in, spiralling as it goes.
       if (it.r !== it.target) { it.r += (it.target - it.r) * Math.min(1, dt * 2.2); if (Math.abs(it.r - it.target) < 0.05) it.r = it.target; }
-      place(it);
     }
+    for (const g of groups) collide(g);
+    for (const it of items) place(it);
   }
   raf = requestAnimationFrame(frame);
 }
@@ -98,7 +141,7 @@ export function attach(el, { moved } = {}) {
       const old = items.find(it => it.id === id);
       const target = +g.dataset.r;
       if (!phase.has(id)) phase.set(id, +g.dataset.a);
-      return { id, el: g, shade: g.querySelector('.shade'), target, size: +g.dataset.size, r: old ? old.r : target, w: 0, nudge: 0 };
+      return { id, el: g, link: g.closest('.planet'), shade: g.querySelector('.shade'), target, size: +g.dataset.size, r: old ? old.r : target, w: 0, nudge: 0, boost: old ? old.boost : 0, held: false };
     });
     groupSpeeds();
   }
@@ -106,10 +149,91 @@ export function attach(el, { moved } = {}) {
     const it = items.find(x => x.id === moved.id);
     if (it && moved.r > it.target) it.r = moved.r;
   }
+  listen();
   for (const it of items) place(it);
   if (reduced()) {
     for (const it of items) { it.r = it.target; place(it); }
     return;
   }
   if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
+}
+
+// ---------- dragging a planet around its orbit ----------
+
+function svgPoint(e) {
+  const m = svg?.getScreenCTM();
+  if (!m) return null;
+  return new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+}
+
+function hint(it) {
+  const ring = svg?.querySelector('.orbit-hint');
+  if (!ring) return;
+  if (it) ring.setAttribute('r', it.r.toFixed(1));
+  ring.classList.toggle('on', !!it);
+}
+
+function listen() {
+  if (listening) return;
+  listening = true;
+
+  document.addEventListener('pointerdown', e => {
+    drag = null;
+    if (!svg || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const link = e.target.closest?.('.planet');
+    if (!link || !svg.contains(link)) return;
+    const it = items.find(x => x.link === link);
+    const p = svgPoint(e);
+    if (!it || !p) return;
+    drag = { it, id: e.pointerId, x: e.clientX, y: e.clientY, active: false,
+      last: Math.atan2(p.y - C, p.x - C), turned: 0, samples: [] };
+  });
+
+  document.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { it } = drag;
+    if (!drag.active) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
+      drag.active = true;
+      it.held = true; it.boost = 0; it.nudge = 0;
+      it.link.classList.add('grabbed');
+      hint(it);
+    }
+    e.preventDefault();
+    const p = svgPoint(e);
+    if (!p) return;
+    // Follow the finger's angle around the sun, from where it grabbed.
+    const a = Math.atan2(p.y - C, p.x - C);
+    let d = a - drag.last;
+    if (d > Math.PI) d -= 2 * Math.PI;
+    if (d < -Math.PI) d += 2 * Math.PI;
+    drag.last = a;
+    drag.turned += d;
+    phase.set(it.id, phase.get(it.id) + d);
+    const now = performance.now();
+    drag.samples.push({ t: now, a: drag.turned });
+    while (drag.samples.length > 2 && now - drag.samples[0].t > 100) drag.samples.shift();
+    if (!raf) { if (it.group) collide(it.group); for (const x of items) place(x); }
+  }, { passive: false });
+
+  const up = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const s = drag; drag = null;
+    if (!s.active) return;            // a tap: the link opens the page
+    swallowClickUntil = Date.now() + 400;
+    s.it.held = false;
+    s.it.link.classList.remove('grabbed');
+    hint(null);
+    // Keep the spin of the swipe; it fades back to the planet's own pace.
+    const a = s.samples[0], b = s.samples[s.samples.length - 1];
+    const v = a && b && b.t > a.t ? (b.a - a.a) / ((b.t - a.t) / 1000) : 0;
+    if (!reduced() && e.type === 'pointerup') s.it.boost = Math.max(-MAX_SPIN, Math.min(MAX_SPIN, v - s.it.w));
+  };
+  document.addEventListener('pointerup', up);
+  document.addEventListener('pointercancel', up);
+
+  // A drag must not also open the page.
+  document.addEventListener('click', e => {
+    if (Date.now() < swallowClickUntil && e.target.closest?.('.planet')) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
 }

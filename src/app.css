@@ -120,6 +120,12 @@ a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none
 .planet:active .body { transform: scale(.88); }
 .dot-name { font-family: var(--hand); font-size: 18px; font-weight: 500; fill: var(--star-2); paint-order: stroke; stroke: rgba(11,16,32,.85); stroke-width: 3px; stroke-linejoin: round; }
 .planet.far .dot-name { fill: #F7C29B; }
+/* The orbit never scrolls: touches on it belong to the planets. (Set on the
+   svg itself: browsers ignore touch-action on shapes inside it.) */
+.orbit { touch-action: none; }
+.planet.grabbed .body, .planet.grabbed:active .body { transform: scale(1.2); transition: transform .25s var(--ease); }
+.orbit-hint { fill: none; stroke: #FFD9A0; stroke-width: 1.5; opacity: 0; transition: opacity .25s; pointer-events: none; }
+.orbit-hint.on { opacity: .55; }
 .planet:focus-visible { outline: none; }
 .planet:focus-visible .hit { stroke: #fff; stroke-width: 2; }
 .trail { animation: draw 1.2s ease-out both; }

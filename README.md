@@ -33,7 +33,10 @@ Neptune, Uranus, Venus or Mercury, picked from their id so it never
 changes). The longer since you talked, the farther out it orbits and the
 less sunlight it gets. Planets circle you, the close ones faster, as in a
 real solar system; the lit side always faces you. After you log a talk, the
-planet spirals in to its new orbit. The motion pauses while a page or form is
+planet spirals in to its new orbit. You can grab any planet and drag it
+around its own orbit (its distance stays, since it means something); fling
+it and it keeps spinning, then slows back to its own pace, pushing any
+neighbour on the same orbit along. A tap still opens the page. The motion pauses while a page or form is
 open or the app is in the background, and stops with Reduce Motion
 (`src/planets.js` draws, `src/sky.js` moves).
 

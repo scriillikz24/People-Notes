@@ -11,7 +11,7 @@ import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.6.0';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null };
 
@@ -102,6 +102,7 @@ function orbitSvg(state, rows, sparks = new Set()) {
     <circle cx="${C}" cy="${C}" r="${RINGS.close}" class="ring"/>
     <circle cx="${C}" cy="${C}" r="${RINGS.ok}" class="ring"/>
     <circle cx="${C}" cy="${C}" r="${RINGS.due}" class="ring drift"/>
+    <circle cx="${C}" cy="${C}" r="0" class="orbit-hint"/>
     ${sun(C, C, YOU_R, esc(t('you')))}
     ${planets}
   </svg>`;
