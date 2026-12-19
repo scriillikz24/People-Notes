@@ -3,10 +3,11 @@
 //   #/p/<id>/ask  #/p/<id>/fact  #/p/<id>/fact/<factId>  #/backup
 import * as core from './core.js';
 import * as store from './store.js';
-import { SIZE, C, YOU_R, DOT_R, RINGS, layout, placeLabels, radiusFor, formatSince, formatRhythm } from './orbit.js';
+import { SIZE, C, YOU_R, DOT_R, RINGS, layout, placeLabels, radiusFor } from './orbit.js';
+import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '1.1.1';
+const APP_VERSION = '1.2.0';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null };
 
@@ -21,16 +22,12 @@ function today(offsetDays = 0) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-function longDate(iso) { const [y, m, d] = iso.split('-').map(Number); return `${d} ${MONTHS[m - 1]}${y !== new Date().getFullYear() ? ' ' + y : ''}`; }
-function birthdayText(mmdd) { const [m, d] = mmdd.split('-').map(Number); return `${d} ${MONTHS[m - 1]}`; }
-const shortDate = iso => { const [, m, d] = iso.split('-').map(Number); return `${d} ${MONTHS[m - 1].slice(0, 3)}`; };
-const monthYear = iso => { const [y, m] = iso.split('-').map(Number); return `${MONTHS[m - 1].slice(0, 3)} ${y}`; };
-function todayLong() { const d = new Date(); return `${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`; }
-
-const CHANNEL_WORD = { call: 'call', text: 'text', meet: 'met', other: 'talked' };
-const GROUP_WORD = { family: 'Family', friends: 'Friend', work: 'Work', other: 'Other' };
+// Language: the choice saved on the backup screen, else the phone's.
+function applyLang() {
+  const l = setLang(detectLang(store.meta().lang, navigator.languages || [navigator.language]));
+  document.documentElement.lang = l;
+}
+applyLang();
 
 const icon = {
   plus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
@@ -54,10 +51,10 @@ function sparkPath(x, y, r) {
 // 'was 3 Nov', or '' when it has no date.
 function whenText({ ask, phase, daysAfter }) {
   if (phase === 'anytime') return '';
-  if (phase === 'upcoming') return 'on ' + shortDate(ask.on);
-  if (phase === 'today') return 'today';
-  if (daysAfter === 1) return 'yesterday';
-  return daysAfter <= core.FRESH_DAYS ? `${daysAfter} days ago` : 'was ' + shortDate(ask.on);
+  if (phase === 'upcoming') return t('whenOn', { date: shortDate(ask.on) });
+  if (phase === 'today') return t('whenToday');
+  if (daysAfter === 1) return t('whenYesterday');
+  return daysAfter <= core.FRESH_DAYS ? t('whenAgo', { n: daysAfter }) : t('whenWas', { date: shortDate(ask.on) });
 }
 
 // One letter, or two when two people start with the same letter (Mum, Marek).
@@ -105,8 +102,8 @@ function orbitSvg(state, rows, sparks = new Set()) {
     const p = byId[person.id];
     const far = status.level === 'drifting' || status.level === 'due';
     const l = labels[person.id];
-    const when = (status.neverLogged ? 'no talks logged yet' : `${formatSince(status.daysSince)} since you talked`)
-      + (sparks.has(person.id) ? ', something to follow up' : '');
+    const when = (status.neverLogged ? t('noTalks') : t('sinceTalked', { n: status.daysSince }))
+      + (sparks.has(person.id) ? t('followAria') : '');
     const spark = sparks.has(person.id)
       ? `<path class="spark" d="${sparkPath(+(p.x + DOT_R * 0.8).toFixed(1), +(p.y - DOT_R * 0.8).toFixed(1), 7)}"/>` : '';
     return `<a href="#/p/${esc(person.id)}" class="dot${far ? ' far' : ''}" aria-label="${esc(person.name)}, ${when}">
@@ -117,13 +114,13 @@ function orbitSvg(state, rows, sparks = new Set()) {
       ${l ? `<text x="${l.x.toFixed(1)}" y="${l.y.toFixed(1)}" text-anchor="${l.anchor}" class="dot-name">${esc(names[person.id])}</text>` : ''}
     </a>`;
   }).join('');
-  return `<svg class="orbit" viewBox="0 0 ${SIZE} ${SIZE}" role="group" aria-label="Your people. The further out, the longer since you talked.">
+  return `<svg class="orbit" viewBox="0 0 ${SIZE} ${SIZE}" role="group" aria-label="${esc(t('orbitAria'))}">
     <circle cx="${C}" cy="${C}" r="${RINGS.close}" class="ring"/>
     <circle cx="${C}" cy="${C}" r="${RINGS.ok}" class="ring"/>
     <circle cx="${C}" cy="${C}" r="${RINGS.due}" class="ring drift"/>
     ${trail}
     <circle cx="${C}" cy="${C}" r="${YOU_R}" fill="#E8ECF7"/>
-    <text x="${C}" y="${C + 4}" text-anchor="middle" class="you">You</text>
+    <text x="${C}" y="${C + 4}" text-anchor="middle" class="you">${esc(t('you'))}</text>
     ${dots}
   </svg>`;
 }
@@ -132,14 +129,14 @@ function orbitSvg(state, rows, sparks = new Set()) {
 function stripSvg(status, { width = 342, after = false } = {}) {
   const x0 = 14, x1 = width - 20;
   const xr = r => x0 + (r - (YOU_R + DOT_R + 4)) / (RINGS.max - (YOU_R + DOT_R + 4)) * (x1 - x0 - 24) + 24;
-  const ticks = [['close', RINGS.close], ['ok', RINGS.ok], ['due', RINGS.due]];
+  const ticks = [[t('ringClose'), RINGS.close], [t('ringOk'), RINGS.ok], [t('ringDue'), RINGS.due]];
   const nowX = xr(radiusFor(status.ratio));
   const newX = xr(radiusFor(0));
   const far = status.ratio >= 1;
-  const label = status.neverLogged ? 'not yet' : formatSince(status.daysSince);
+  const label = status.neverLogged ? t('notYet') : formatSince(status.daysSince);
   const labelX = Math.min(nowX, width - 26);
   // A ring's word is left out where the person's own label would cover it.
-  const tickSvg = ticks.map(([t, r]) => `<line x1="${xr(r).toFixed(1)}" y1="10" x2="${xr(r).toFixed(1)}" y2="30" class="tick"/>${!after && Math.abs(xr(r) - labelX) < 46 ? '' : `<text x="${xr(r).toFixed(1)}" y="50" text-anchor="middle" class="strip-label">${t}</text>`}`).join('');
+  const tickSvg = ticks.map(([word, r]) => `<line x1="${xr(r).toFixed(1)}" y1="10" x2="${xr(r).toFixed(1)}" y2="30" class="tick"/>${!after && Math.abs(xr(r) - labelX) < 46 ? '' : `<text x="${xr(r).toFixed(1)}" y="50" text-anchor="middle" class="strip-label">${esc(word)}</text>`}`).join('');
   const dueX = xr(RINGS.due);
   const end = Math.max(nowX, dueX + 20);
   let person;
@@ -151,12 +148,12 @@ function stripSvg(status, { width = 342, after = false } = {}) {
     person = `<circle cx="${nowX.toFixed(1)}" cy="20" r="11" fill="${far ? '#F59E5B' : '#C9D6F2'}"/>
       <text x="${labelX.toFixed(1)}" y="50" text-anchor="middle" class="strip-label${far ? ' hot' : ''}">${esc(label)}</text>`;
   }
-  return `<svg class="strip" viewBox="0 0 ${width} 58" role="img" aria-label="${after ? 'After saving, this person moves to the close ring' : 'Distance from you: ' + esc(label)}">
+  return `<svg class="strip" viewBox="0 0 ${width} 58" role="img" aria-label="${esc(after ? t('stripAfterAria') : t('stripAria', { label }))}">
     <line x1="${x0}" y1="20" x2="${dueX.toFixed(1)}" y2="20" class="track"/>
     <line x1="${dueX.toFixed(1)}" y1="20" x2="${end.toFixed(1)}" y2="20" class="track drift"/>
     ${tickSvg}
     <circle cx="${x0}" cy="20" r="9" fill="#E8ECF7"/>
-    ${after || labelX < 64 ? '' : `<text x="${x0}" y="50" text-anchor="middle" class="strip-label">You</text>`}
+    ${after || labelX < 64 ? '' : `<text x="${x0}" y="50" text-anchor="middle" class="strip-label">${esc(t('you'))}</text>`}
     ${person}
   </svg>`;
 }
@@ -164,61 +161,61 @@ function stripSvg(status, { width = 342, after = false } = {}) {
 // ---------- screens ----------
 
 function headline(rows, fus) {
-  if (!rows.length) return 'Your orbit is empty';
+  if (!rows.length) return esc(t('orbitEmpty'));
   const followers = [...new Map(fus.map(f => [f.person.id, f.person])).values()];
-  if (followers.length === 1) return `Follow up with ${esc(followers[0].name.split(' ')[0])}`;
-  if (followers.length > 1) return `${followers.length} people to follow up with`;
+  if (followers.length === 1) return esc(t('followOne', { name: followers[0].name.split(' ')[0] }));
+  if (followers.length > 1) return esc(t('followMany', { n: followers.length }));
   const drifting = rows.filter(r => r.status.level === 'drifting');
   const due = rows.filter(r => r.status.level === 'due');
-  const first = r => esc(r.person.name.split(' ')[0]);
-  if (drifting.length === 1) return `${first(drifting[0])} is drifting out of reach`;
-  if (drifting.length > 1) return `${drifting.length} people are drifting out of reach`;
-  if (due.length === 1) return `${first(due[0])} is due for a chat`;
-  if (due.length > 1) return `${due.length} people are due for a chat`;
-  return 'Everyone is close';
+  const first = r => r.person.name.split(' ')[0];
+  if (drifting.length === 1) return esc(t('driftOne', { name: first(drifting[0]) }));
+  if (drifting.length > 1) return esc(t('driftMany', { n: drifting.length }));
+  if (due.length === 1) return esc(t('dueOne', { name: first(due[0]) }));
+  if (due.length > 1) return esc(t('dueMany', { n: due.length }));
+  return esc(t('allClose'));
 }
 
 function drawer(state, rows) {
   if (!rows.length) {
-    return `<section class="drawer paper" aria-label="Notebook">
+    return `<section class="drawer paper" aria-label="${esc(t('notebook'))}">
       <div class="handle"></div>
-      <p class="hand big">Add the people you want to stay close to.</p>
-      <p class="small">Each one gets a page in this notebook and a place in your orbit.</p>
-      <a class="btn ink" href="#/add">Add a person</a>
+      <p class="hand big">${esc(t('emptyBig'))}</p>
+      <p class="small">${esc(t('emptySmall'))}</p>
+      <a class="btn ink" href="#/add">${esc(t('addPerson'))}</a>
     </section>`;
   }
-  const t = today();
-  let pick = core.pickToday(state, t);
+  const td = today();
+  let pick = core.pickToday(state, td);
   let note = '';
   if (!pick) {
     // Nobody is due: show whoever comes due soonest.
     const soon = [...rows].sort((a, b) => (a.person.cadenceDays - a.status.daysSince) - (b.person.cadenceDays - b.status.daysSince))[0];
     pick = soon;
     const left = Math.max(1, soon.person.cadenceDays - soon.status.daysSince);
-    note = `<p class="small">Next up in ${formatSince(left).replace('yesterday', '1 day')}</p>`;
+    note = `<p class="small">${esc(t('nextUpIn', { n: left }))}</p>`;
   }
   const { person, status, followUp } = pick;
   const last = lastWords(state, person.id);
-  const meta = status.neverLogged ? 'no talks logged yet' : `${formatSince(status.daysSince)}${last ? ' · last page ' + esc(longDate(last.date).split(' ').slice(0, 2).join(' ')) : ''}`;
+  const meta = esc(status.neverLogged ? t('noTalks') : `${formatSince(status.daysSince)}${last ? ' · ' + t('lastPage', { date: dayMonth(last.date) }) : ''}`);
   let ask = '';
   if (followUp) {
-    const when = whenText({ ask: followUp, ...core.phaseOf(followUp, t) });
-    ask = `<div class="sticky follow"><span class="sticky-label">${icon.spark} Ask how it went · ${esc(when)}</span><span class="hand">${esc(followUp.text)}</span></div>`;
+    const when = whenText({ ask: followUp, ...core.phaseOf(followUp, td) });
+    ask = `<div class="sticky follow"><span class="sticky-label">${icon.spark} ${esc(t('askHowItWent'))} · ${esc(when)}</span><span class="hand">${esc(followUp.text)}</span></div>`;
   } else {
-    const next = core.openAsks(state, person.id, t).find(x => x.phase !== 'upcoming');
-    if (next) ask = `<div class="sticky small-sticky"><span class="sticky-label">Ask</span><span class="hand">${esc(next.ask.text)}</span></div>`;
+    const next = core.openAsks(state, person.id, td).find(x => x.phase !== 'upcoming');
+    if (next) ask = `<div class="sticky small-sticky"><span class="sticky-label">${esc(t('ask'))}</span><span class="hand">${esc(next.ask.text)}</span></div>`;
   }
-  const later = status.ratio >= 1 || followUp ? `<button class="btn ghost" data-action="later" data-id="${esc(person.id)}">Later</button>` : '';
-  const bdays = core.upcomingBirthdays(state, t, 14);
-  const bday = bdays.length ? `<p class="small">${icon.cal} ${esc(bdays[0].person.name)}’s birthday ${bdays[0].inDays === 0 ? 'is today' : bdays[0].inDays === 1 ? 'is tomorrow' : 'in ' + bdays[0].inDays + ' days'}</p>` : '';
-  return `<section class="drawer paper" aria-label="Notebook">
+  const later = status.ratio >= 1 || followUp ? `<button class="btn ghost" data-action="later" data-id="${esc(person.id)}">${esc(t('later'))}</button>` : '';
+  const bdays = core.upcomingBirthdays(state, td, 14);
+  const bday = bdays.length ? `<p class="small">${icon.cal} ${esc(t('bday', { name: bdays[0].person.name, n: bdays[0].inDays }))}</p>` : '';
+  return `<section class="drawer paper" aria-label="${esc(t('notebook'))}">
     <div class="handle"></div>
     <div class="drawer-head"><span class="hand name">${esc(person.name)}</span><span class="meta">${meta}</span></div>
     ${note}
     ${last ? `<p class="hand line">${esc(last.text)}</p>` : ''}
     ${ask}
     ${bday}
-    <div class="row">${later}<a class="btn ink grow" href="#/p/${esc(person.id)}">Open ${esc(person.name.split(' ')[0])}’s page ${icon.next}</a></div>
+    <div class="row">${later}<a class="btn ink grow" href="#/p/${esc(person.id)}">${esc(t('openPage', { name: person.name.split(' ')[0] }))} ${icon.next}</a></div>
   </section>`;
 }
 
@@ -229,14 +226,14 @@ function homeView() {
   const fus = core.followUps(state, today()).filter(f => !snoozed.has(f.person.id));
   const n = store.daysSinceBackup();
   const nudge = rows.length >= 3 && (n === null || n >= 14)
-    ? `<a class="nudge" href="#/backup">${icon.save}<span>${n === null ? 'Back up your notebook' : `Last backup ${n} days ago`}</span></a>` : '';
+    ? `<a class="nudge" href="#/backup">${icon.save}<span>${esc(n === null ? t('backupNudge') : t('lastBackupAgo', { n }))}</span></a>` : '';
   const toast = ui.toast ? `<p class="toast" role="status">${icon.check}<span>${esc(ui.toast)}</span></p>` : '';
   const html = `<main class="sky home">
     <header class="bar">
-      <span class="kicker">Orbit notebook</span>
+      <span class="kicker">${esc(t('kicker'))}</span>
       <span class="bar-actions">
-        <a class="icon-btn" href="#/backup" aria-label="Backup">${icon.save}</a>
-        <a class="icon-btn" href="#/add" aria-label="Add a person">${icon.plus}</a>
+        <a class="icon-btn" href="#/backup" aria-label="${esc(t('backupAria'))}">${icon.save}</a>
+        <a class="icon-btn" href="#/add" aria-label="${esc(t('addAria'))}">${icon.plus}</a>
       </span>
     </header>
     <h1 class="title">${headline(rows, fus)}</h1>
@@ -262,12 +259,12 @@ function asksSticky(state, person) {
     return `<li class="ask${cls}">
       <span class="ask-body"><span class="hand">${esc(x.ask.text)}</span>
       ${when ? `<span class="when">${x.phase === 'ready' ? icon.spark + ' ' : ''}${esc(when)}</span>` : ''}</span>
-      <button class="del" data-action="drop-ask" data-id="${esc(x.ask.id)}" aria-label="Remove the question: ${esc(x.ask.text)}">${icon.x}</button>
+      <button class="del" data-action="drop-ask" data-id="${esc(x.ask.id)}" aria-label="${esc(t('dropAskAria', { text: x.ask.text }))}">${icon.x}</button>
     </li>`;
   }).join('');
   return `<div class="sticky asks">
-    <div class="sticky-top"><p class="sticky-label">Next time, ask</p><a class="add-link" href="#/p/${id}/ask">${icon.plus}<span>Add</span></a></div>
-    ${asks.length ? `<ul class="ask-list">${items}</ul>` : '<p class="hand faint-hand">Nothing yet. Their plans, news, worries…</p>'}
+    <div class="sticky-top"><p class="sticky-label">${esc(t('nextTimeAsk'))}</p><a class="add-link" href="#/p/${id}/ask">${icon.plus}<span>${esc(t('add'))}</span></a></div>
+    ${asks.length ? `<ul class="ask-list">${items}</ul>` : `<p class="hand faint-hand">${esc(t('asksEmpty'))}</p>`}
   </div>`;
 }
 
@@ -282,16 +279,16 @@ function knownCard(state, person) {
       <a class="known-text" href="${href}">
         ${f.question ? `<span class="known-q">${esc(f.question)}</span>` : ''}
         <span class="hand">${esc(f.text)}</span>
-        ${ink.level ? `<span class="known-age">as of ${esc(monthYear(f.confirmedOn))}</span>` : ''}
+        ${ink.level ? `<span class="known-age">${esc(t('asOf', { date: monthYear(f.confirmedOn) }))}</span>` : ''}
       </a>
-      ${ink.stale ? `<div class="still"><span>Still true?</span>
-        <button class="pill" data-action="confirm-fact" data-id="${esc(f.id)}">Yes</button>
-        <a class="pill" href="${href}">Changed</a></div>` : ''}
+      ${ink.stale ? `<div class="still"><span>${esc(t('stillTrue'))}</span>
+        <button class="pill" data-action="confirm-fact" data-id="${esc(f.id)}">${esc(t('yes'))}</button>
+        <a class="pill" href="${href}">${esc(t('changed'))}</a></div>` : ''}
     </li>`;
   }).join('');
   return `<section class="known" aria-labelledby="known-h">
-    <div class="known-top"><h2 id="known-h" class="label">Things I know</h2><a class="add-link dark" href="#/p/${id}/fact">${icon.plus}<span>Add</span></a></div>
-    ${facts.length ? `<ul class="known-list">${items}</ul>` : '<p class="small">When you tick a question as asked, the answer lands here.</p>'}
+    <div class="known-top"><h2 id="known-h" class="label">${esc(t('known'))}</h2><a class="add-link dark" href="#/p/${id}/fact">${icon.plus}<span>${esc(t('add'))}</span></a></div>
+    ${facts.length ? `<ul class="known-list">${items}</ul>` : `<p class="small">${esc(t('knownEmpty'))}</p>`}
   </section>`;
 }
 
@@ -302,50 +299,50 @@ function personView(id) {
   const status = core.statusOf(state, person, today());
   const entries = core.entriesFor(state, id);
   const list = entries.length ? entries.map(e => `<li class="entry">
-      <div class="entry-head"><span>${esc(longDate(e.date))} · ${e.kind === 'note' ? 'note' : CHANNEL_WORD[e.channel] || 'talked'}</span>
-        <button class="del" data-action="del-entry" data-id="${esc(e.id)}" aria-label="Delete the ${e.kind} from ${esc(longDate(e.date))}">${icon.x}</button></div>
-      <p class="hand">${e.text ? esc(e.text) : '<span class="faint">(nothing written)</span>'}</p>
-    </li>`).join('') : '<li class="hand faint">No pages yet. After your next chat, write down what you talked about.</li>';
-  const facts = person.birthday ? `<p class="fact">${icon.cal} Birthday ${esc(birthdayText(person.birthday))}</p>` : '';
+      <div class="entry-head"><span>${esc(longDate(e.date))} · ${esc(t(e.kind === 'note' ? 'ch_note' : 'ch_' + (e.channel || 'other')))}</span>
+        <button class="del" data-action="del-entry" data-id="${esc(e.id)}" aria-label="${esc(t('delEntryAria', { date: longDate(e.date) }))}">${icon.x}</button></div>
+      <p class="hand">${e.text ? esc(e.text) : `<span class="faint">${esc(t('nothingWritten'))}</span>`}</p>
+    </li>`).join('') : `<li class="hand faint">${esc(t('noPages'))}</li>`;
+  const facts = person.birthday ? `<p class="fact">${icon.cal} ${esc(t('birthday', { date: birthdayText(person.birthday) }))}</p>` : '';
   const toast = toastHtml();
   ui.toast = null;
   return `<main class="person">
     <div class="sky strip-wrap">
-      <a class="back light" href="#/">${icon.back}Orbit</a>
+      <a class="back light" href="#/">${icon.back}${esc(t('backOrbit'))}</a>
       ${stripSvg(status)}
     </div>
     <section class="paper sheet">
       <div class="sheet-head">
         <h1 class="hand name">${esc(person.name)}</h1>
-        <div class="meta right">${esc(GROUP_WORD[person.group])}<br>talk ${esc(formatRhythm(person.cadenceDays))}</div>
-        <a class="icon-btn dark" href="#/p/${esc(id)}/edit" aria-label="Edit ${esc(person.name)}">${icon.pen}</a>
+        <div class="meta right">${esc(t('group_' + person.group))}<br>${esc(t('talkRhythm', { rhythm: formatRhythm(person.cadenceDays) }))}</div>
+        <a class="icon-btn dark" href="#/p/${esc(id)}/edit" aria-label="${esc(t('editAria', { name: person.name }))}">${icon.pen}</a>
       </div>
       ${toast ? toast.replace('class="toast"', 'class="toast light"') : ''}
       ${asksSticky(state, person)}
       ${knownCard(state, person)}
-      <h2 class="label pages-h">Pages</h2>
+      <h2 class="label pages-h">${esc(t('pagesH'))}</h2>
       <ol class="entries">${list}</ol>
       ${facts}
       <div class="actions">
-        <a class="btn outline" href="#/p/${esc(id)}/note">Just a note</a>
-        <a class="btn ink" href="#/p/${esc(id)}/talk">We talked</a>
+        <a class="btn outline" href="#/p/${esc(id)}/note">${esc(t('justNote'))}</a>
+        <a class="btn ink" href="#/p/${esc(id)}/talk">${esc(t('weTalked'))}</a>
       </div>
     </section>
   </main>`;
 }
 
 // Rows for new questions, each with an optional date. "+ another" adds a row.
-function newAskFields({ label = 'Next time, ask', autofocus = false } = {}) {
+function newAskFields({ label = t('nextTimeAsk'), autofocus = false } = {}) {
   return `<fieldset class="field sticky new-asks">
-    <legend class="sticky-label">${label}</legend>
+    <legend class="sticky-label">${esc(label)}</legend>
     <div class="ask-rows">
       <div class="ask-row">
-        <input name="newAsk" class="hand" maxlength="120" autocomplete="off" placeholder="Their interview, exam, trip…" aria-label="Question or topic"${autofocus ? ' autofocus' : ''}>
-        <label class="ask-on"><span>When is it?</span><input type="date" name="newAskOn" aria-label="When is it? (optional)"></label>
+        <input name="newAsk" class="hand" maxlength="120" autocomplete="off" placeholder="${esc(t('askPlaceholder'))}" aria-label="${esc(t('askAria'))}"${autofocus ? ' autofocus' : ''}>
+        <label class="ask-on"><span>${esc(t('whenIsIt'))}</span><input type="date" name="newAskOn" aria-label="${esc(t('whenIsItAria'))}"></label>
       </div>
     </div>
-    <button type="button" class="link-btn" data-action="add-ask-row">${icon.plus}<span>Another</span></button>
-    <p class="hint">With a date, they light up in your orbit the day after, so you remember to ask how it went.</p>
+    <button type="button" class="link-btn" data-action="add-ask-row">${icon.plus}<span>${esc(t('another'))}</span></button>
+    <p class="hint">${esc(t('askHint'))}</p>
   </fieldset>`;
 }
 
@@ -358,29 +355,30 @@ function writeView(id, kind) {
   const state = store.load();
   const person = personOr404(state, id);
   if (!person) return '';
-  const t = today();
-  const status = core.statusOf(state, person, t);
+  const td = today();
+  const status = core.statusOf(state, person, td);
   const talk = kind === 'talk';
-  const first = esc(person.name.split(' ')[0]);
-  const chips = talk ? `<fieldset class="chips"><legend class="sr">How did you talk?</legend>
-      ${[['call', 'Call'], ['text', 'Text'], ['meet', 'Met']].map(([v, l], i) => `<label class="chip"><input type="radio" name="channel" value="${v}"${i === 0 ? ' checked' : ''}><span>${l}</span></label>`).join('')}
+  const firstRaw = person.name.split(' ')[0];
+  const first = esc(firstRaw);
+  const chips = talk ? `<fieldset class="chips"><legend class="sr">${esc(t('howTalk'))}</legend>
+      ${['call', 'text', 'meet'].map(v => [v, esc(t('chip_' + v))]).map(([v, l], i) => `<label class="chip"><input type="radio" name="channel" value="${v}"${i === 0 ? ' checked' : ''}><span>${l}</span></label>`).join('')}
     </fieldset>` : '';
-  const open = talk ? core.openAsks(state, id, t) : [];
+  const open = talk ? core.openAsks(state, id, td) : [];
   const asked = open.length ? `<fieldset class="field did-ask">
-      <legend class="label">Did you ask?</legend>
+      <legend class="label">${esc(t('didAsk'))}</legend>
       ${open.map(x => {
         const k = esc(x.ask.id), when = whenText(x);
         return `<div class="ask-item">
           <input type="checkbox" id="asked-${k}" name="asked" value="${k}">
           <label for="asked-${k}"><span class="hand">${esc(x.ask.text)}</span>${when ? ` <span class="when">${x.phase === 'ready' ? icon.spark + ' ' : ''}${esc(when)}</span>` : ''}</label>
-          <input class="answer hand" name="answer-${k}" maxlength="200" autocomplete="off" placeholder="What did they say?" aria-label="What did they say about ${esc(x.ask.text)}? Saved to Things I know">
+          <input class="answer hand" name="answer-${k}" maxlength="200" autocomplete="off" placeholder="${esc(t('answerPlaceholder'))}" aria-label="${esc(t('answerAria', { text: x.ask.text }))}">
         </div>`;
       }).join('')}
-      <p class="hint">Ticked questions are closed. An answer goes to Things I know.</p>
+      <p class="hint">${esc(t('didAskHint'))}</p>
     </fieldset>` : '';
-  const keep = talk ? '' : `<label class="check-line"><input type="checkbox" name="keep"><span>Also add it to Things I know</span></label>`;
+  const keep = talk ? '' : `<label class="check-line"><input type="checkbox" name="keep"><span>${esc(t('keepFact'))}</span></label>`;
   const preview = talk ? `<div class="sky preview">
-      <p>When you save, ${first} moves back to the close ring</p>
+      <p>${esc(t('preview', { name: firstRaw }))}</p>
       ${stripSvg(status, { width: 306, after: true })}
     </div>` : '';
   return `<main class="paper write">
@@ -388,23 +386,23 @@ function writeView(id, kind) {
       <a class="back" href="#/p/${esc(id)}">${icon.back}${first}</a>
       <span class="meta">${esc(todayLong())}</span>
     </header>
-    <h1 class="hand title-hand">${talk ? 'We talked' : 'A note'}</h1>
+    <h1 class="hand title-hand">${esc(t(talk ? 'titleTalk' : 'titleNote'))}</h1>
     <form id="write" data-id="${esc(id)}" data-kind="${kind}" novalidate>
       ${chips}
       <label class="field">
-        <span class="label">${talk ? 'What did you talk about?' : 'What do you want to remember?'}</span>
-        <textarea name="text" class="hand writing" rows="4" maxlength="1000" placeholder="${talk ? 'A few words are enough…' : 'Something they mentioned…'}"></textarea>
+        <span class="label">${esc(t(talk ? 'labelTalk' : 'labelNote'))}</span>
+        <textarea name="text" class="hand writing" rows="4" maxlength="1000" placeholder="${esc(t(talk ? 'phTalk' : 'phNote'))}"></textarea>
       </label>
       ${keep}
       ${asked}
       ${newAskFields()}
       <label class="field inline">
-        <span class="label">When</span>
-        <input type="date" name="date" value="${t}" max="${t}">
+        <span class="label">${esc(t('when'))}</span>
+        <input type="date" name="date" value="${td}" max="${td}">
       </label>
       <p class="error" role="alert" hidden></p>
       ${preview}
-      <button class="btn ink big-btn" type="submit">Save the page</button>
+      <button class="btn ink big-btn" type="submit">${esc(t('savePage'))}</button>
     </form>
   </main>`;
 }
@@ -416,11 +414,11 @@ function askView(id) {
   const first = esc(person.name.split(' ')[0]);
   return `<main class="paper write">
     <header class="bar"><a class="back" href="#/p/${esc(id)}">${icon.back}${first}</a></header>
-    <h1 class="hand title-hand">Next time, ask</h1>
+    <h1 class="hand title-hand">${esc(t('nextTimeAsk'))}</h1>
     <form id="ask" data-id="${esc(id)}" novalidate>
-      ${newAskFields({ label: `Something to ask ${first} about`, autofocus: true })}
+      ${newAskFields({ label: t('askLabel', { name: person.name.split(' ')[0] }), autofocus: true })}
       <p class="error" role="alert" hidden></p>
-      <button class="btn ink big-btn" type="submit">Save</button>
+      <button class="btn ink big-btn" type="submit">${esc(t('save'))}</button>
     </form>
   </main>`;
 }
@@ -434,23 +432,23 @@ function factView(id, factId) {
   const first = esc(person.name.split(' ')[0]);
   return `<main class="paper write">
     <header class="bar"><a class="back" href="#/p/${esc(id)}">${icon.back}${first}</a></header>
-    <h1 class="hand title-hand">${fact ? 'Something I know' : 'Add what you know'}</h1>
+    <h1 class="hand title-hand">${esc(t(fact ? 'factTitleEdit' : 'factTitleNew'))}</h1>
     <form id="fact" data-id="${esc(id)}" data-fact="${esc(factId || '')}" novalidate>
-      ${fact?.question ? `<p class="small">Answer to: <span class="hand q-hand">${esc(fact.question)}</span></p>` : ''}
+      ${fact?.question ? `<p class="small">${esc(t('answerTo'))} <span class="hand q-hand">${esc(fact.question)}</span></p>` : ''}
       <label class="field">
-        <span class="label">What do you know about ${first}?</span>
-        <textarea name="text" class="hand writing short" rows="2" maxlength="200" placeholder="Moved to Gdańsk, drinks tea not coffee…">${fact ? esc(fact.text) : ''}</textarea>
+        <span class="label">${esc(t('factLabel', { name: person.name.split(' ')[0] }))}</span>
+        <textarea name="text" class="hand writing short" rows="2" maxlength="200" placeholder="${esc(t('factPlaceholder'))}">${fact ? esc(fact.text) : ''}</textarea>
       </label>
-      ${fact ? `<p class="small">Last known true: ${esc(longDate(fact.confirmedOn))}. Saving a change marks it as true today.</p>` : ''}
+      ${fact ? `<p class="small">${esc(t('factLastKnown', { date: longDate(fact.confirmedOn) }))}</p>` : ''}
       <p class="error" role="alert" hidden></p>
-      <button class="btn ink big-btn" type="submit">Save</button>
-      ${fact ? `<button class="btn danger" type="button" data-action="del-fact" data-id="${esc(fact.id)}" data-person="${esc(id)}">Delete this</button>` : ''}
+      <button class="btn ink big-btn" type="submit">${esc(t('save'))}</button>
+      ${fact ? `<button class="btn danger" type="button" data-action="del-fact" data-id="${esc(fact.id)}" data-person="${esc(id)}">${esc(t('deleteThis'))}</button>` : ''}
     </form>
   </main>`;
 }
 
-const RHYTHMS = [[7, 'Weekly'], [14, '2 weeks'], [21, '3 weeks'], [30, 'Monthly'], [60, '2 months'], [90, '3 months']];
-const LAST = [['0', 'Today'], ['5', 'This week'], ['20', 'This month'], ['60', 'Longer ago'], ['', 'Not sure']];
+const RHYTHMS = [7, 14, 21, 30, 60, 90];
+const LAST = ['0', '5', '20', '60', ''];
 
 function formView(id) {
   const state = store.load();
@@ -458,28 +456,29 @@ function formView(id) {
   if (id && !person) return '';
   const p = person || { name: '', group: 'friends', cadenceDays: 30, birthday: null };
   const [bm, bd] = p.birthday ? p.birthday.split('-').map(Number) : [0, 0];
-  const radios = (name, opts, cur) => opts.map(([v, l]) => `<label class="chip"><input type="radio" name="${name}" value="${v}"${String(cur) === String(v) ? ' checked' : ''}><span>${l}</span></label>`).join('');
-  const custom = RHYTHMS.some(([v]) => v === p.cadenceDays) ? '' : `<label class="chip"><input type="radio" name="cadence" value="${p.cadenceDays}" checked><span>${p.cadenceDays} days</span></label>`;
+  const radios = (name, opts, cur) => opts.map(([v, l]) => `<label class="chip"><input type="radio" name="${name}" value="${v}"${String(cur) === String(v) ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('');
+  const custom = RHYTHMS.includes(p.cadenceDays) ? '' : `<label class="chip"><input type="radio" name="cadence" value="${p.cadenceDays}" checked><span>${esc(t('customDays', { n: p.cadenceDays }))}</span></label>`;
+  const months = monthNames();
   return `<main class="paper write">
     <header class="bar">
-      <a class="back" href="${person ? '#/p/' + esc(id) : '#/'}">${icon.back}${person ? esc(person.name.split(' ')[0]) : 'Orbit'}</a>
+      <a class="back" href="${person ? '#/p/' + esc(id) : '#/'}">${icon.back}${person ? esc(person.name.split(' ')[0]) : esc(t('backOrbit'))}</a>
     </header>
-    <h1 class="hand title-hand">${person ? 'Edit page' : 'New person'}</h1>
+    <h1 class="hand title-hand">${esc(t(person ? 'titleEditPerson' : 'titleNewPerson'))}</h1>
     <form id="person" data-id="${esc(id || '')}" novalidate>
-      <label class="field"><span class="label">Name</span>
+      <label class="field"><span class="label">${esc(t('name'))}</span>
         <input name="name" class="hand name-input" value="${esc(p.name)}" maxlength="60" autocomplete="off" autocapitalize="words" required></label>
-      <fieldset class="field"><legend class="label">Who are they?</legend><div class="chips">${radios('group', [['family', 'Family'], ['friends', 'Friend'], ['work', 'Work'], ['other', 'Other']], p.group)}</div></fieldset>
-      <fieldset class="field"><legend class="label">How often do you want to talk?</legend><div class="chips">${radios('cadence', RHYTHMS, p.cadenceDays)}${custom}</div></fieldset>
-      ${person ? '' : `<fieldset class="field"><legend class="label">When did you last talk?</legend><div class="chips">${radios('last', LAST, '')}</div></fieldset>`}
-      <fieldset class="field"><legend class="label">Birthday (optional, no year needed)</legend>
+      <fieldset class="field"><legend class="label">${esc(t('whoAre'))}</legend><div class="chips">${radios('group', ['family', 'friends', 'work', 'other'].map(g => [g, t('group_' + g)]), p.group)}</div></fieldset>
+      <fieldset class="field"><legend class="label">${esc(t('howOften'))}</legend><div class="chips">${radios('cadence', RHYTHMS.map(v => [v, t('r' + v)]), p.cadenceDays)}${custom}</div></fieldset>
+      ${person ? '' : `<fieldset class="field"><legend class="label">${esc(t('lastTalk'))}</legend><div class="chips">${radios('last', LAST.map(v => [v, t('last_' + (v || 'none'))]), '')}</div></fieldset>`}
+      <fieldset class="field"><legend class="label">${esc(t('birthdayLabel'))}</legend>
         <div class="row">
-          <select name="bday" aria-label="Day"><option value="">Day</option>${Array.from({ length: 31 }, (_, i) => `<option${bd === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select>
-          <select name="bmonth" aria-label="Month"><option value="">Month</option>${MONTHS.map((m, i) => `<option value="${i + 1}"${bm === i + 1 ? ' selected' : ''}>${m}</option>`).join('')}</select>
+          <select name="bday" aria-label="${esc(t('day'))}"><option value="">${esc(t('day'))}</option>${Array.from({ length: 31 }, (_, i) => `<option${bd === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select>
+          <select name="bmonth" aria-label="${esc(t('month'))}"><option value="">${esc(t('month'))}</option>${months.map((m, i) => `<option value="${i + 1}"${bm === i + 1 ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>
         </div></fieldset>
       ${person ? '' : newAskFields()}
       <p class="error" role="alert" hidden></p>
-      <button class="btn ink big-btn" type="submit">${person ? 'Save changes' : 'Add to my orbit'}</button>
-      ${person ? `<button class="btn danger" type="button" data-action="del-person" data-id="${esc(id)}">Delete ${esc(person.name.split(' ')[0])} and all their pages</button>` : ''}
+      <button class="btn ink big-btn" type="submit">${esc(t(person ? 'saveChanges' : 'addToOrbit'))}</button>
+      ${person ? `<button class="btn danger" type="button" data-action="del-person" data-id="${esc(id)}">${esc(t('deletePerson', { name: person.name.split(' ')[0] }))}</button>` : ''}
     </form>
   </main>`;
 }
@@ -489,15 +488,18 @@ function backupView() {
   const n = store.daysSinceBackup();
   const pages = state.entries.length;
   return `<main class="paper write">
-    <header class="bar"><a class="back" href="#/">${icon.back}Orbit</a></header>
-    <h1 class="hand title-hand">Backup</h1>
-    <p class="body">Your notebook lives only on this phone: no account, no server. Save a backup file to Files or iCloud Drive now and then, so you never lose it.</p>
-    <p class="body"><b>${state.people.length}</b> ${state.people.length === 1 ? 'person' : 'people'} · <b>${pages}</b> ${pages === 1 ? 'page' : 'pages'} · last backup: <b>${n === null ? 'never' : n === 0 ? 'today' : formatSince(n) + ' ago'}</b></p>
-    <button class="btn ink big-btn" data-action="export">${icon.save} Save a backup file</button>
-    <label class="btn outline big-btn file-btn">Restore from a backup file<input type="file" accept="application/json,.json" data-action="import"></label>
-    <p class="small">Restoring adds what is in the file. Nothing already on this phone is deleted.</p>
+    <header class="bar"><a class="back" href="#/">${icon.back}${esc(t('backOrbit'))}</a></header>
+    <h1 class="hand title-hand">${esc(t('titleBackup'))}</h1>
+    <p class="body">${esc(t('backupBody'))}</p>
+    <p class="body">${esc(t('backupCounts', { p: state.people.length, e: pages }))} · ${esc(t('lastBackup'))} <b>${esc(n === null ? t('never') : n === 0 ? t('todayWord') : t('agoWord', { since: formatSince(n) }))}</b></p>
+    <button class="btn ink big-btn" data-action="export">${icon.save} ${esc(t('saveBackup'))}</button>
+    <label class="btn outline big-btn file-btn">${esc(t('restoreBackup'))}<input type="file" accept="application/json,.json" data-action="import"></label>
+    <p class="small">${esc(t('restoreNote'))}</p>
     <p class="small" id="persist"></p>
-    <p class="small">App version ${APP_VERSION}</p>
+    <fieldset class="field lang"><legend class="label">${esc(t('language'))}</legend><div class="chips">
+      ${[['auto', t('langAuto')], ['en', 'English'], ['ru', 'Русский']].map(([v, l]) => `<label class="chip"><input type="radio" name="lang" value="${v}" data-action="lang"${(store.meta().lang || 'auto') === v ? ' checked' : ''}><span${v === 'ru' ? ' lang="ru"' : v === 'en' ? ' lang="en"' : ''}>${esc(l)}</span></label>`).join('')}
+    </div></fieldset>
+    <p class="small">${esc(t('appVersion', { v: APP_VERSION }))}</p>
   </main>`;
 }
 
@@ -505,10 +507,10 @@ function backupView() {
 // is written while this is up, so the data stays as it was.
 function rescueView(err) {
   return `<main class="paper write">
-    <h1 class="hand title-hand">Can’t open your notebook</h1>
-    <p class="body">The notebook saved on this phone could not be read: <i>${esc(err.message)}</i>. Nothing has been changed or deleted.</p>
-    <p class="body">If you recently used a newer version of the app, close it completely and open it again so it can update. If that does not help, save the data as a file and keep it safe.</p>
-    <button class="btn ink big-btn" data-action="export-raw">${icon.save} Save the data as a file</button>
+    <h1 class="hand title-hand">${esc(t('rescueTitle'))}</h1>
+    <p class="body">${t('rescueBody', { msg: esc(t(err.message)) })}</p>
+    <p class="body">${esc(t('rescueBody2'))}</p>
+    <button class="btn ink big-btn" data-action="export-raw">${icon.save} ${esc(t('rescueSave'))}</button>
   </main>`;
 }
 
@@ -537,7 +539,7 @@ function render() {
   app.querySelector('[autofocus]')?.focus();
   const persist = document.getElementById('persist');
   if (persist && navigator.storage?.persisted) {
-    navigator.storage.persisted().then(ok => { persist.textContent = ok ? 'This phone keeps the notebook safe from automatic clean-up.' : 'Tip: add the app to your Home Screen so Safari never clears it.'; }).catch(() => {});
+    navigator.storage.persisted().then(ok => { persist.textContent = ok ? t('persistOk') : t('persistTip'); }).catch(() => {});
   }
 }
 
@@ -595,17 +597,17 @@ app.addEventListener('submit', guarded(e => {
       });
     } catch (err) {
       if (err instanceof store.StoreError) throw err;
-      showError(form, err.message === 'A note needs text' ? 'Write a few words first.' : err.message); return;
+      showError(form, err.message === 'A note needs text' ? t('errWrite') : t(err.message)); return;
     }
     const name = before.people.find(p => p.id === id).name.split(' ')[0];
     if (kind === 'talk') {
       const after = core.statusOf(store.load(), store.load().people.find(p => p.id === id), today());
-      ui.toast = after.level === 'warm' ? `Page saved. ${name} is back in the close ring.` : 'Page saved.';
-      if (learned) ui.toast += ` ${learned === 1 ? 'One answer' : learned + ' answers'} added to what you know.`;
+      ui.toast = after.level === 'warm' ? t('toastTalkClose', { name }) : t('toastTalk');
+      if (learned) ui.toast += ' ' + t('toastLearned', { n: learned });
       if (was && after.level === 'warm') ui.move = { id, x: was.x, y: was.y };
       go('#/');
     } else {
-      ui.toast = learned ? 'Note saved, and added to Things I know.' : 'Note saved.';
+      ui.toast = t(learned ? 'toastNoteKept' : 'toastNote');
       go('#/p/' + id);
     }
     return;
@@ -614,9 +616,9 @@ app.addEventListener('submit', guarded(e => {
   if (form.id === 'ask') {
     const id = form.dataset.id;
     const asks = collectNewAsks(f);
-    if (!asks.length) { showError(form, 'Write what you want to ask about.'); return; }
+    if (!asks.length) { showError(form, t('errAsk')); return; }
     store.commit(s => asks.reduce((next, a) => core.addAsk(next, { personId: id, ...a }), s));
-    ui.toast = asks.length === 1 ? 'Added to Next time, ask.' : `${asks.length} questions added.`;
+    ui.toast = t('toastAsks', { n: asks.length });
     go('#/p/' + id);
     return;
   }
@@ -624,9 +626,9 @@ app.addEventListener('submit', guarded(e => {
   if (form.id === 'fact') {
     const id = form.dataset.id, factId = form.dataset.fact;
     const text = String(f.get('text') || '').trim();
-    if (!text) { showError(form, 'Write a few words first.'); return; }
+    if (!text) { showError(form, t('errWrite')); return; }
     store.commit(s => factId ? core.updateFact(s, factId, { text }) : core.addFact(s, { personId: id, text }));
-    ui.toast = 'Saved to Things I know.';
+    ui.toast = t('toastFact');
     go('#/p/' + id);
     return;
   }
@@ -634,11 +636,11 @@ app.addEventListener('submit', guarded(e => {
   if (form.id === 'person') {
     const id = form.dataset.id;
     const name = String(f.get('name') || '').trim();
-    if (!name) { showError(form, 'Give them a name.'); return; }
+    if (!name) { showError(form, t('errName')); return; }
     const m = f.get('bmonth'), d = f.get('bday');
-    if (!!m !== !!d) { showError(form, 'Pick both the day and the month, or neither.'); return; }
+    if (!!m !== !!d) { showError(form, t('errBirthdayBoth')); return; }
     const birthday = m && d ? `${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : null;
-    if (birthday && !core.addPerson(core.emptyState(), { name: 'x', birthday }).people[0].birthday) { showError(form, 'That date does not exist.'); return; }
+    if (birthday && !core.addPerson(core.emptyState(), { name: 'x', birthday }).people[0].birthday) { showError(form, t('errBirthdayDate')); return; }
     const data = { name, group: f.get('group'), cadenceDays: Number(f.get('cadence')), birthday };
     if (id) {
       store.commit(s => core.updatePerson(s, id, data));
@@ -654,7 +656,7 @@ app.addEventListener('submit', guarded(e => {
         return next;
       });
       store.askPersistent();
-      ui.toast = `${name.split(' ')[0]} is in your orbit.`;
+      ui.toast = t('toastAdded', { name: name.split(' ')[0] });
       go('#/');
     }
   }
@@ -668,22 +670,22 @@ app.addEventListener('click', guarded(async e => {
     const until = today(3);
     store.commit(s => core.snooze(s, id, until));
     const d = new Date(until + 'T12:00:00');
-    ui.toast = `OK, back on ${WEEKDAYS[d.getDay()]}.`;
+    ui.toast = t('snoozed', { day: onWeekday(d) });
     render();
   } else if (action === 'del-entry') {
-    if (!confirm('Delete this page? This can’t be undone.')) return;
+    if (!confirm(t('confirmDelEntry'))) return;
     store.commit(s => core.removeEntry(s, id));
     render();
   } else if (action === 'drop-ask') {
     store.commit(s => core.dropAsk(s, id));
-    ui.toast = 'Question removed.';
+    ui.toast = t('toastDropped');
     render();
   } else if (action === 'confirm-fact') {
     store.commit(s => core.confirmFact(s, id, today()));
-    ui.toast = 'Marked as still true.';
+    ui.toast = t('toastConfirmed');
     render();
   } else if (action === 'del-fact') {
-    if (!confirm('Delete this from Things I know?')) return;
+    if (!confirm(t('confirmDelFact'))) return;
     store.commit(s => core.removeFact(s, id));
     go('#/p/' + el.dataset.person);
   } else if (action === 'add-ask-row') {
@@ -694,7 +696,7 @@ app.addEventListener('click', guarded(async e => {
     row.querySelector('input').focus();
   } else if (action === 'del-person') {
     const p = store.load().people.find(x => x.id === id);
-    if (!p || !confirm(`Delete ${p.name} and all their pages? This can’t be undone.`)) return;
+    if (!p || !confirm(t('confirmDelPerson', { name: p.name }))) return;
     store.commit(s => core.removePerson(s, id));
     go('#/');
   } else if (action === 'export' || action === 'export-raw') {
@@ -708,21 +710,27 @@ app.addEventListener('click', guarded(async e => {
         const raw = store.rawData() || localStorage.getItem(store.RESCUE_KEY) || '';
         await shareFile(`people-notes-unreadable-${today()}.json`, raw);
       }
-    } catch (err) { if (err?.name !== 'AbortError') alert('Could not save the file: ' + err.message); }
+    } catch (err) { if (err?.name !== 'AbortError') alert(t('errSaveFile', { msg: err.message })); }
   }
 }));
 
 app.addEventListener('change', guarded(async e => {
+  if (e.target.dataset?.action === 'lang') {
+    store.setMeta({ lang: e.target.value === 'auto' ? null : e.target.value });
+    applyLang();
+    render();
+    return;
+  }
   if (e.target.dataset?.action !== 'import' || !e.target.files?.[0]) return;
   try {
     const incoming = core.parseBackup(await e.target.files[0].text());
-    if (!confirm(`Add ${incoming.people.length} people and ${incoming.entries.length} pages from this backup? Nothing on this phone will be deleted.`)) return;
+    if (!confirm(t('confirmImport', { p: incoming.people.length, e: incoming.entries.length }))) return;
     store.commit(s => core.mergeBackup(s, incoming));
-    ui.toast = 'Backup restored.';
+    ui.toast = t('toastRestored');
     go('#/');
   } catch (err) {
     if (err instanceof store.StoreError) throw err;
-    alert(err.message);
+    alert(t(err.message));
   } finally { e.target.value = ''; }
 }));
 

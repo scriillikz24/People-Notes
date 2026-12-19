@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { radiusFor, layout, formatSince, formatRhythm, RINGS, SIZE, DOT_R } from '../src/orbit.js';
+import { radiusFor, layout, RINGS, SIZE, DOT_R } from '../src/orbit.js';
+import { formatSince, formatRhythm } from '../src/i18n.js';
 let t = 0; const ok = (n, f) => { f(); t++; console.log('ok', n); };
 
 ok('radius grows with time and stops at the edge', () => {

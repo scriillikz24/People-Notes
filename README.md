@@ -39,6 +39,13 @@ answers. You can also add facts yourself, or tick "Also add it to Things I
 know" on a note. Facts fade as they age; after a year the app asks "Still
 true?": **Yes** marks it true today, **Changed** lets you rewrite it.
 
+## Language
+
+English and Russian. The app follows the phone's language; to choose one
+yourself, tap the download icon and pick it under **Language**. All the
+words live in `src/i18n.js` (Russian plurals and date cases included), so
+another language is one more dictionary there.
+
 ## Backups
 
 Your notebook exists only on this phone. Use the download icon on the home
@@ -60,10 +67,11 @@ running. Your notes are kept.
 | File | What it does |
 |---|---|
 | `src/core.js` | People, talks, notes, asks and follow-ups, facts, the warmth status, birthdays, backup. Pure functions, no browser needed. |
+| `src/i18n.js` | Every word the app shows, in English and Russian; plurals, dates, durations. |
 | `src/orbit.js` | Turns "days since you talked ÷ their rhythm" into a place on the orbit; keeps dots and names apart. |
 | `src/store.js` | Saves to `localStorage` (`peopleNotes.v2`); re-reads before every write so two tabs never overwrite each other. If the saved data can't be read, it writes nothing and the app shows a screen to save the raw data instead. |
 | `src/app.js` | The screens: orbit home, person page, write a page, add/edit, backup. |
-| `src/app.css`, `src/fonts.css`, `fonts/` | The look. Fonts are bundled (SIL Open Font License, see `fonts/LICENSE-*`). |
+| `src/app.css`, `src/fonts.css`, `fonts/` | The look. Fonts are bundled with Cyrillic, except Space Grotesk, which has none, so Russian falls back to the system font there (SIL Open Font License, see `fonts/LICENSE-*`). |
 | `sw.js`, `manifest.webmanifest` | Offline cache and Home Screen install. |
 
 A **talk** ("We talked") resets someone's clock and pulls them back to the
@@ -89,5 +97,6 @@ the next save.
 node tests/core.test.mjs
 node tests/asks.test.mjs
 node tests/store.test.mjs
+node tests/i18n.test.mjs
 node tests/orbit.test.mjs
 ```

@@ -44,6 +44,11 @@ export function meta(storage = globalThis.localStorage) {
   try { return JSON.parse(storage.getItem(META)) || {}; } catch { return {}; }
 }
 
+// Merge small settings (like the language) into the meta record.
+export function setMeta(patch, storage = globalThis.localStorage) {
+  storage.setItem(META, JSON.stringify({ ...meta(storage), ...patch }));
+}
+
 export function markBackedUp(now = Date.now(), storage = globalThis.localStorage) {
   storage.setItem(META, JSON.stringify({ ...meta(storage), lastBackupAt: new Date(now).toISOString() }));
 }

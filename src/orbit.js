@@ -62,19 +62,6 @@ export function layout(rows, minGap = 2 * DOT_R + 12) {
   return pts.map(p => ({ id: p.id, r: Math.hypot(p.x - C, p.y - C), a: Math.atan2(p.y - C, p.x - C), x: p.x, y: p.y }));
 }
 
-export function formatSince(days) {
-  if (days <= 0) return 'today';
-  if (days === 1) return 'yesterday';
-  if (days < 14) return `${days} days`;
-  if (days < 61) return `${Math.round(days / 7)} weeks`;
-  return `${Math.round(days / 30)} months`;
-}
-
-export function formatRhythm(n) {
-  const named = { 7: 'every week', 14: 'every 2 weeks', 21: 'every 3 weeks', 30: 'every month', 60: 'every 2 months', 90: 'every 3 months' };
-  return named[n] || `every ${n} days`;
-}
-
 // Names for many dots at once: try right, left, below, above; take the first
 // spot that hits no dot, no other name and stays on screen. Names of people
 // who are due go first. A name with no free spot is left out (the dot keeps
