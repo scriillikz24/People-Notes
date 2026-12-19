@@ -16,7 +16,8 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let g = null;              // the gesture in progress
 let swallowClickUntil = 0; // a drag that ends over a link must not also tap it
-let entering = null;       // animation for the next screen
+let entering = null;       // { sel, fromTop }: where the next screen's paper starts
+let sheetTop = null;       // where a person page's paper sits, learned on render
 
 export function initSwipe(navigate) {
   document.addEventListener('touchstart', e => {
@@ -59,17 +60,20 @@ export function initSwipe(navigate) {
     if (!s.active) return;
     swallowClickUntil = Date.now() + 400;
     if (s.kind === 'open' && (s.dy < -OPEN_AT || s.v < -FLICK)) {
-      // Carry the drawer up to where the page's sheet will be, then switch.
+      // Carry the drawer up to where the page's paper will be, then switch:
+      // the page's paper starts exactly where the drawer stopped.
       const top = s.el.getBoundingClientRect().top;
-      settle(s.el, s.dy - (top - 96), 200, () => {
-        entering = { sel: '.sheet', cls: 'enter-up' };
+      const target = sheetTop ?? Math.round(window.innerHeight * 0.17);
+      settle(s.el, s.dy - (top - target), 170, () => {
+        entering = { sel: '.sheet', fromTop: s.el.getBoundingClientRect().top };
         navigate('#/p/' + s.el.dataset.id);
       });
     } else if (s.kind === 'close' && (s.dy > CLOSE_AT || s.v > FLICK)) {
-      settle(s.el, window.innerHeight, 220, () => {
-        entering = { sel: '.drawer', cls: 'rise' };
-        navigate('#/');
-      });
+      // Switch at once: the orbit's drawer takes over from the page's paper,
+      // right where it is, and glides down into place. No empty frames.
+      const sheet = s.el.querySelector('.sheet') || s.el;
+      entering = { sel: '.drawer', fromTop: sheet.getBoundingClientRect().top };
+      navigate('#/');
     } else {
       settle(s.el, 0, 180, () => { s.el.style.transition = ''; s.el.style.transform = ''; });
     }
@@ -82,11 +86,30 @@ export function initSwipe(navigate) {
   }, true);
 }
 
-// Called after each render: plays the arrival of the new screen.
+// Called after each render: the new screen's paper starts where the old
+// one's was and glides into its own place.
 export function afterRender(root) {
+  const sheet = root.querySelector('.person .sheet');
+  if (sheet && !entering) sheetTop = Math.round(sheet.getBoundingClientRect().top);
   const a = entering; entering = null;
-  if (!a || reduced()) return;
-  root.querySelector(a.sel)?.classList.add(a.cls);
+  if (!a) return;
+  const el = root.querySelector(a.sel);
+  if (!el) return;
+  const rest = el.getBoundingClientRect().top;
+  if (a.sel === '.sheet') sheetTop = Math.round(rest);
+  el.classList.add('arrive');
+  if (reduced()) return;
+  const from = a.fromTop - rest;
+  if (Math.abs(from) < 2) return;
+  el.style.transition = 'none';
+  el.style.transform = `translateY(${from}px)`;
+  el.getBoundingClientRect(); // apply the start position before animating
+  const ms = Math.min(340, 160 + Math.abs(from) * 0.25);
+  el.style.transition = `transform ${Math.round(ms)}ms cubic-bezier(.2,.8,.2,1)`;
+  el.style.transform = 'translateY(0)';
+  const clear = () => { el.style.transition = ''; el.style.transform = ''; };
+  el.addEventListener('transitionend', clear, { once: true });
+  setTimeout(clear, ms + 80);
 }
 
 function settle(el, y, ms, then) {

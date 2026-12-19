@@ -8,7 +8,7 @@ import { SIZE, C, YOU_R, DOT_R, RINGS, layout, placeLabels, radiusFor } from './
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.3.1';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null };
 

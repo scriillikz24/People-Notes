@@ -214,9 +214,8 @@ html, body { overscroll-behavior-y: none; }
 .drawer[data-swipe]::after { content: ''; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 100vh; background: var(--paper); }
 .dragging { transition: none !important; will-change: transform; }
 .sheet .handle { margin: -10px 0 -4px; }
-.sheet.enter-up { animation: sheet-in .28s cubic-bezier(.2,.8,.2,1); }
-@keyframes sheet-in { from { transform: translateY(70px); } }
-.drawer.rise { animation: drawer-in .32s cubic-bezier(.2,.8,.2,1); }
-@keyframes drawer-in { from { transform: translateY(100%); } }
-@media (prefers-reduced-motion: reduce) { .sheet.enter-up, .drawer.rise { animation: none; } }
+/* The paper stays; only its words change when a swipe switches screens. */
+.arrive > * { animation: words-in .22s ease-out; }
+@keyframes words-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .arrive > * { animation: none; } }
 .home { overflow: hidden; }
