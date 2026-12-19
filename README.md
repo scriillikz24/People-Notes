@@ -26,6 +26,17 @@ Pages does that for free.
 Your notes are not uploaded anywhere: GitHub only serves the app's code.
 The data lives in the phone's storage for this app.
 
+## The solar system
+
+You are the sun; each person is a planet (Earth, Mars, Jupiter, Saturn,
+Neptune, Uranus, Venus or Mercury, picked from their id so it never
+changes). The longer since you talked, the farther out it orbits and the
+less sunlight it gets. Planets circle you, the close ones faster, as in a
+real solar system; the lit side always faces you. After you log a talk, the
+planet spirals in to its new orbit. The motion pauses while a page or form is
+open or the app is in the background, and stops with Reduce Motion
+(`src/planets.js` draws, `src/sky.js` moves).
+
 ## Gestures
 
 The drawer on the orbit and a person's page are one card, like the sheet in
@@ -80,6 +91,7 @@ running. Your notes are kept.
 | `src/core.js` | People, talks, notes, asks and follow-ups, facts, the warmth status, birthdays, backup. Pure functions, no browser needed. |
 | `src/i18n.js` | Every word the app shows, in English and Russian; plurals, dates, durations. |
 | `src/sheet.js` | The card: drawer and page are one spring-driven sheet; forms open as cards over it. |
+| `src/planets.js`, `src/sky.js` | The planets and the sun (SVG), and their motion around you. |
 | `src/orbit.js` | Turns "days since you talked ÷ their rhythm" into a place on the orbit; keeps dots and names apart. |
 | `src/store.js` | Saves to `localStorage` (`peopleNotes.v2`); re-reads before every write so two tabs never overwrite each other. If the saved data can't be read, it writes nothing and the app shows a screen to save the raw data instead. |
 | `src/app.js` | The screens: orbit home, person page, write a page, add/edit, backup. |

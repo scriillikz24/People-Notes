@@ -5,11 +5,13 @@
 import * as core from './core.js';
 import * as store from './store.js';
 import * as sheet from './sheet.js';
-import { SIZE, C, YOU_R, DOT_R, RINGS, layout, placeLabels, radiusFor } from './orbit.js';
+import * as sky from './sky.js';
+import { defs as planetDefs, stars, sun, planetBody, typeFor, SCALE, dimFor } from './planets.js';
+import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.5.0';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null };
 
@@ -62,16 +64,6 @@ function whenText({ ask, phase, daysAfter }) {
 }
 
 // One letter, or two when two people start with the same letter (Mum, Marek).
-function initialsMap(people) {
-  const count = {};
-  for (const p of people) { const f = p.name[0].toUpperCase(); count[f] = (count[f] || 0) + 1; }
-  const out = {};
-  for (const p of people) {
-    const f = p.name[0].toUpperCase();
-    out[p.id] = count[f] > 1 ? f + (p.name[1] || '').toLowerCase() : f;
-  }
-  return out;
-}
 
 const shortName = n => { const f = n.split(' ')[0]; return f.length > 11 ? f.slice(0, 10) + '…' : f; };
 
@@ -82,44 +74,36 @@ function lastWords(state, id) {
 // ---------- the orbit ----------
 
 function orbitSvg(state, rows, sparks = new Set()) {
-  const init = initialsMap(rows.map(r => r.person));
   const pts = layout(rows.map(r => ({ id: r.person.id, ratio: r.status.ratio })));
   const byId = Object.fromEntries(pts.map(p => [p.id, p]));
-  const ratio = Object.fromEntries(rows.map(r => [r.person.id, r.status.ratio]));
-  const names = Object.fromEntries(rows.map(r => [r.person.id, shortName(r.person.name)]));
-  const labels = placeLabels(pts, names, id => ratio[id]);
-  let trail = '';
-  if (ui.move && byId[ui.move.id]) {
-    const to = byId[ui.move.id], from = ui.move;
-    const mx = (from.x + to.x) / 2 + (C - (from.x + to.x) / 2) * -0.25;
-    const my = (from.y + to.y) / 2 + (C - (from.y + to.y) / 2) * -0.25;
-    trail = `<circle cx="${from.x.toFixed(1)}" cy="${from.y.toFixed(1)}" r="${DOT_R}" fill="none" stroke="#F59E5B" stroke-width="1.5" stroke-dasharray="2 3" opacity="0.6"/>
-      <path class="trail" d="M${from.x.toFixed(1)} ${from.y.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${to.x.toFixed(1)} ${to.y.toFixed(1)}" fill="none" stroke="#F59E5B" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>`;
-  }
-  const dots = rows.map(({ person, status }) => {
+  // Each planet sits at the centre here; sky.js puts it on its orbit before
+  // the first paint, so the markup stays the same while planets move.
+  const planets = rows.map(({ person, status }) => {
     const p = byId[person.id];
+    const type = typeFor(person.id);
+    const R = DOT_R * SCALE[type];
     const far = status.level === 'drifting' || status.level === 'due';
-    const l = labels[person.id];
     const when = (status.neverLogged ? t('noTalks') : t('sinceTalked', { n: status.daysSince }))
       + (sparks.has(person.id) ? t('followAria') : '');
     const spark = sparks.has(person.id)
-      ? `<path class="spark" d="${sparkPath(+(p.x + DOT_R * 0.8).toFixed(1), +(p.y - DOT_R * 0.8).toFixed(1), 7)}"/>` : '';
-    return `<a href="#/p/${esc(person.id)}" class="dot${far ? ' far' : ''}" aria-label="${esc(person.name)}, ${when}">
-      <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${DOT_R + 9}" fill="transparent"/>
-      <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${far ? DOT_R + 2 : DOT_R}" class="dot-fill"/>
-      <text x="${p.x.toFixed(1)}" y="${(p.y + 4).toFixed(1)}" text-anchor="middle" class="dot-ini">${esc(init[person.id])}</text>
-      ${spark}
-      ${l ? `<text x="${l.x.toFixed(1)}" y="${l.y.toFixed(1)}" text-anchor="${l.anchor}" class="dot-name">${esc(names[person.id])}</text>` : ''}
+      ? `<path class="spark" d="${sparkPath(+(R * 0.8).toFixed(1), +(-R * 0.8 - 2).toFixed(1), 7)}"/>` : '';
+    return `<a href="#/p/${esc(person.id)}" class="planet${far ? ' far' : ''}" aria-label="${esc(person.name)}, ${when}">
+      <g class="pl" data-id="${esc(person.id)}" data-r="${p.r.toFixed(2)}" data-a="${p.a.toFixed(4)}" data-size="${R.toFixed(2)}" transform="translate(${C} ${C})">
+        <circle r="${Math.max(R + 8, 22)}" class="hit"/>
+        <g class="body">${planetBody(type, R, dimFor(status.ratio))}</g>
+        ${spark}
+        <text y="${(R + (type === 'saturn' ? 19 : 16)).toFixed(1)}" text-anchor="middle" class="dot-name">${esc(shortName(person.name))}</text>
+      </g>
     </a>`;
   }).join('');
   return `<svg class="orbit" viewBox="0 0 ${SIZE} ${SIZE}" role="group" aria-label="${esc(t('orbitAria'))}">
+    ${planetDefs()}
+    ${stars(SIZE)}
     <circle cx="${C}" cy="${C}" r="${RINGS.close}" class="ring"/>
     <circle cx="${C}" cy="${C}" r="${RINGS.ok}" class="ring"/>
     <circle cx="${C}" cy="${C}" r="${RINGS.due}" class="ring drift"/>
-    ${trail}
-    <circle cx="${C}" cy="${C}" r="${YOU_R}" class="you-sun"/>
-    <text x="${C}" y="${C + 4}" text-anchor="middle" class="you">${esc(t('you'))}</text>
-    ${dots}
+    ${sun(C, C, YOU_R, esc(t('you')))}
+    ${planets}
   </svg>`;
 }
 
@@ -536,6 +520,7 @@ function render({ force = false } = {}) {
       mode: r.person ? 'full' : 'peek',
       labels: { open: t('openAria'), close: t('closeAria') }
     });
+    sky.attach(app.querySelector('.base .orbit'), { moved: ui.move });
     sheet.setModal(card ? { key: location.hash, ...card } : null, { force });
   } catch (err) {
     if (!(err instanceof store.StoreError)) throw err;
@@ -611,7 +596,7 @@ app.addEventListener('submit', guarded(e => {
       const after = core.statusOf(store.load(), store.load().people.find(p => p.id === id), today());
       ui.toast = after.level === 'warm' ? t('toastTalkClose', { name }) : t('toastTalk');
       if (learned) ui.toast += ' ' + t('toastLearned', { n: learned });
-      if (was && after.level === 'warm') ui.move = { id, x: was.x, y: was.y };
+      if (was && after.level === 'warm') ui.move = { id, r: was.r };
       go('#/');
     } else {
       ui.toast = t(learned ? 'toastNoteKept' : 'toastNote');

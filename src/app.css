@@ -108,16 +108,20 @@ a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none
 .orbit { width: 100%; height: 100%; max-height: 100%; display: block; overflow: visible; }
 .ring { fill: none; stroke: var(--ring); stroke-width: 1; }
 .ring.drift { stroke: var(--drift); stroke-dasharray: 3 5; }
-.you-sun { fill: var(--star); }
-.you { font-size: 11px; font-weight: 700; fill: var(--sky); }
-.dot .dot-fill { fill: var(--near); transition: r .2s; transform-box: fill-box; transform-origin: center; }
-.dot:active .dot-fill { transform: scale(.85); }
-.dot.far .dot-fill { fill: var(--accent); }
-.dot-ini { font-size: 11px; font-weight: 600; fill: var(--sky); pointer-events: none; }
-.dot-name { font-family: var(--hand); font-size: 19px; font-weight: 500; fill: var(--star-2); }
-.dot.far .dot-name { fill: #F7C29B; }
-.dot:focus-visible { outline: none; }
-.dot:focus-visible .dot-fill { stroke: #fff; stroke-width: 3; }
+.you { font-size: 11px; font-weight: 700; fill: #8A4A12; }
+/* The sun breathes; a few stars twinkle. */
+.corona { transform-box: fill-box; transform-origin: center; animation: corona 7s ease-in-out infinite; }
+@keyframes corona { 50% { transform: scale(1.08); opacity: .85; } }
+.tw { animation: twinkle-star 4s ease-in-out infinite; }
+.tw1 { animation-delay: -1.3s; } .tw2 { animation-delay: -2.6s; }
+@keyframes twinkle-star { 50% { opacity: .08; } }
+.planet .hit { fill: transparent; }
+.planet .body { transition: transform .15s; }
+.planet:active .body { transform: scale(.88); }
+.dot-name { font-family: var(--hand); font-size: 18px; font-weight: 500; fill: var(--star-2); paint-order: stroke; stroke: rgba(11,16,32,.85); stroke-width: 3px; stroke-linejoin: round; }
+.planet.far .dot-name { fill: #F7C29B; }
+.planet:focus-visible { outline: none; }
+.planet:focus-visible .hit { stroke: #fff; stroke-width: 2; }
 .trail { animation: draw 1.2s ease-out both; }
 @keyframes draw { from { stroke-dashoffset: 120; opacity: 0; } }
 
@@ -302,7 +306,7 @@ button.cell:active, label.cell:active { background: rgba(60,48,36,.06); }
 .write { min-height: 100dvh; padding: calc(16px + var(--safe-top)) 24px calc(24px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 12px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .trail, .spark, .toast { animation: none; }
+  .trail, .spark, .toast, .corona, .tw { animation: none; }
   .stage, .stage::after { transition: none; }
 }
 .peek { background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 31px, var(--rule) 31px, var(--rule) 32px); }
