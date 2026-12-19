@@ -6,13 +6,13 @@ import * as core from './core.js';
 import * as store from './store.js';
 import * as sheet from './sheet.js';
 import * as sky from './sky.js';
-import { defs as planetDefs, stars, sun, planetBody, moons, planetOf, typeFor, glowFor, SCALE, dimFor, TYPES } from './planets.js';
+import { defs as planetDefs, stars, sun, planetBody, moons, planetOf, typeFor, glowFor, SCALE, dimFor, TYPES, skyPhase } from './planets.js';
 import * as hero from './hero.js';
 import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '1.8.1';
+const APP_VERSION = '1.9.0';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null };
 
@@ -33,6 +33,20 @@ function applyLang() {
   document.documentElement.lang = l;
 }
 applyLang();
+
+// The notebook's paper: the saved choice, else the phone's light/dark mode.
+const darkMode = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const pref = store.meta().theme;
+  const dark = pref === 'dark' || (pref !== 'light' && darkMode.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+}
+// The sky behind the orbit follows the time of day.
+const applySky = () => { document.documentElement.dataset.sky = skyPhase(new Date().getHours()); };
+applyTheme();
+applySky();
+darkMode.addEventListener?.('change', applyTheme);
+setInterval(applySky, 5 * 60 * 1000);
 
 const icon = {
   plus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
@@ -492,6 +506,8 @@ function settingsCard(state) {
       <label class="cell tint file-cell">${esc(t('restoreBackup'))}<input type="file" accept="application/json,.json" data-action="import"></label>
     </div>
     <p class="group-foot">${esc(t('backupBody'))} ${esc(t('restoreNote'))}</p>
+    <h2 class="group-h">${esc(t('appearance'))}</h2>
+    <div class="theme-seg">${seg('theme', [['auto', t('themeAuto')], ['light', t('themeLight')], ['dark', t('themeDark')]], store.meta().theme || 'auto', t('appearance'))}</div>
     <h2 class="group-h">${esc(t('language'))}</h2>
     <div class="lang-seg">${seg('lang', [['auto', t('langAuto')], ['en', 'English'], ['ru', 'Русский']], store.meta().lang || 'auto', t('language'))}</div>
     <p class="group-foot" id="persist"></p>
@@ -743,6 +759,11 @@ app.addEventListener('click', guarded(async e => {
 }));
 
 app.addEventListener('change', guarded(async e => {
+  if (e.target.name === 'theme' && e.target.closest('.theme-seg')) {
+    store.setMeta({ theme: e.target.value === 'auto' ? null : e.target.value });
+    applyTheme();
+    return;
+  }
   if (e.target.name === 'lang' && e.target.closest('.lang-seg')) {
     store.setMeta({ lang: e.target.value === 'auto' ? null : e.target.value });
     applyLang();
@@ -774,7 +795,7 @@ sheet.initSheet({
 });
 // Another tab or the app coming back from the background: show fresh data.
 window.addEventListener('storage', e => { if (e.key === store.KEY) render(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { applySky(); render(); } });
 render();
 
 // Offline cache only for the real install (https, not shown inside another page).

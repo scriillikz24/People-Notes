@@ -48,4 +48,9 @@ ok('planet markup: glow and moons only when there are some; no year rings', () =
   assert.equal(P.moons([], 13), '');
 });
 
+ok('the sky by the clock', () => {
+  assert.deepEqual([0, 4, 5, 7, 8, 12, 16, 17, 20, 21, 23].map(P.skyPhase),
+    ['night', 'night', 'dawn', 'dawn', 'day', 'day', 'day', 'dusk', 'dusk', 'night', 'night']);
+});
+
 console.log(`\n${t} tests passed`);

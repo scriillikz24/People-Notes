@@ -161,7 +161,7 @@ export function stars(size, count = 70) {
 // The sun: you, at the centre.
 export function sun(cx, cy, r, label) {
   return `<g class="sun" transform="translate(${cx} ${cy})">
-    <circle r="${(r * 7).toFixed(1)}" fill="url(#pn-halo)"/>
+    <circle r="${(r * 7).toFixed(1)}" fill="url(#pn-halo)" class="halo"/>
     <circle r="${(r * 2.6).toFixed(1)}" fill="url(#pn-corona)" class="corona"/>
     <circle r="${r}" fill="url(#pn-sun)"/>
     <text y="4" text-anchor="middle" class="you">${label}</text>
@@ -198,6 +198,9 @@ export function moons(list, R) {
     return `<circle class="moon${m.gold ? ' gold' : ''}" r="${moonSize(R).toFixed(2)}" cx="${p.x.toFixed(2)}" cy="${p.y.toFixed(2)}" data-k="${k}" data-n="${all.length}"${p.behind ? ' opacity="0"' : ''}/>`;
   }).join('')}</g>`;
 }
+
+// The sky by the clock: dawn 5–8, day 8–17, dusk 17–21, night otherwise.
+export const skyPhase = hour => (hour >= 5 && hour < 8 ? 'dawn' : hour >= 8 && hour < 17 ? 'day' : hour >= 17 && hour < 21 ? 'dusk' : 'night');
 
 // The farther out, the less sunlight: nothing inside "due", up to 0.5 far out.
 export const dimFor = ratio => Math.min(0.5, Math.max(0, (ratio - 1) * 0.32));

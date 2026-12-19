@@ -43,6 +43,15 @@ neighbour on the same orbit along. A tap still opens the page. The motion pauses
 open or the app is in the background, and stops with Reduce Motion
 (`src/planets.js` draws, `src/sky.js` moves).
 
+## Look
+
+The sky behind the orbit follows the time of day: dawn 5–8, a brighter
+blue with a stronger sun by day, dusk 17–21, deep night otherwise. The
+notebook is ruled paper with a red margin line, a faint grain and washi
+tape on the sticky notes; at night it turns to dark paper with light ink,
+following the iPhone's dark mode (or choose Light/Dark under Settings →
+Notebook paper).
+
 ## Gestures
 
 The drawer on the orbit and a person's page are one card, like the sheet in
