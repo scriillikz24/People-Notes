@@ -26,6 +26,12 @@ Pages does that for free.
 Your notes are not uploaded anywhere: GitHub only serves the app's code.
 The data lives in the phone's storage for this app.
 
+## Gestures
+
+On the orbit, drag the notebook drawer up to open that person's page. On a
+person's page, drag down from the top to go back to the orbit. The buttons
+do the same, so nothing depends on the gestures (`src/swipe.js`).
+
 ## Follow-ups and Things I know
 
 **Next time, ask** holds questions for your next chat. Give one a date (the
@@ -68,6 +74,7 @@ running. Your notes are kept.
 |---|---|
 | `src/core.js` | People, talks, notes, asks and follow-ups, facts, the warmth status, birthdays, backup. Pure functions, no browser needed. |
 | `src/i18n.js` | Every word the app shows, in English and Russian; plurals, dates, durations. |
+| `src/swipe.js` | Swipe up on the drawer to open a page, swipe down on a page to close it. |
 | `src/orbit.js` | Turns "days since you talked ÷ their rhythm" into a place on the orbit; keeps dots and names apart. |
 | `src/store.js` | Saves to `localStorage` (`peopleNotes.v2`); re-reads before every write so two tabs never overwrite each other. If the saved data can't be read, it writes nothing and the app shows a screen to save the raw data instead. |
 | `src/app.js` | The screens: orbit home, person page, write a page, add/edit, backup. |

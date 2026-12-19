@@ -206,3 +206,17 @@ textarea::placeholder, input::placeholder { color: #A89C83; }
 
 @media (prefers-reduced-motion: reduce) { .trail, .spark { animation: none; } }
 .lang { margin-top: 10px; }
+
+/* ---------- swipe ---------- */
+html, body { overscroll-behavior-y: none; }
+/* Paper continues below the drawer while it is dragged up. */
+.drawer[data-swipe] { position: relative; }
+.drawer[data-swipe]::after { content: ''; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 100vh; background: var(--paper); }
+.dragging { transition: none !important; will-change: transform; }
+.sheet .handle { margin: -10px 0 -4px; }
+.sheet.enter-up { animation: sheet-in .28s cubic-bezier(.2,.8,.2,1); }
+@keyframes sheet-in { from { transform: translateY(70px); } }
+.drawer.rise { animation: drawer-in .32s cubic-bezier(.2,.8,.2,1); }
+@keyframes drawer-in { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .sheet.enter-up, .drawer.rise { animation: none; } }
+.home { overflow: hidden; }

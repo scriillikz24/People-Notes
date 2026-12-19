@@ -3,11 +3,12 @@
 //   #/p/<id>/ask  #/p/<id>/fact  #/p/<id>/fact/<factId>  #/backup
 import * as core from './core.js';
 import * as store from './store.js';
+import { initSwipe, afterRender } from './swipe.js';
 import { SIZE, C, YOU_R, DOT_R, RINGS, layout, placeLabels, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null };
 
@@ -208,7 +209,7 @@ function drawer(state, rows) {
   const later = status.ratio >= 1 || followUp ? `<button class="btn ghost" data-action="later" data-id="${esc(person.id)}">${esc(t('later'))}</button>` : '';
   const bdays = core.upcomingBirthdays(state, td, 14);
   const bday = bdays.length ? `<p class="small">${icon.cal} ${esc(t('bday', { name: bdays[0].person.name, n: bdays[0].inDays }))}</p>` : '';
-  return `<section class="drawer paper" aria-label="${esc(t('notebook'))}">
+  return `<section class="drawer paper" aria-label="${esc(t('notebook'))}" data-swipe="open" data-id="${esc(person.id)}">
     <div class="handle"></div>
     <div class="drawer-head"><span class="hand name">${esc(person.name)}</span><span class="meta">${meta}</span></div>
     ${note}
@@ -306,12 +307,13 @@ function personView(id) {
   const facts = person.birthday ? `<p class="fact">${icon.cal} ${esc(t('birthday', { date: birthdayText(person.birthday) }))}</p>` : '';
   const toast = toastHtml();
   ui.toast = null;
-  return `<main class="person">
+  return `<main class="person" data-swipe="close">
     <div class="sky strip-wrap">
       <a class="back light" href="#/">${icon.back}${esc(t('backOrbit'))}</a>
       ${stripSvg(status)}
     </div>
     <section class="paper sheet">
+      <div class="handle"></div>
       <div class="sheet-head">
         <h1 class="hand name">${esc(person.name)}</h1>
         <div class="meta right">${esc(t('group_' + person.group))}<br>${esc(t('talkRhythm', { rhythm: formatRhythm(person.cadenceDays) }))}</div>
@@ -536,6 +538,7 @@ function render() {
   }
   app.innerHTML = html;
   window.scrollTo(0, 0);
+  afterRender(app);
   app.querySelector('[autofocus]')?.focus();
   const persist = document.getElementById('persist');
   if (persist && navigator.storage?.persisted) {
@@ -735,6 +738,7 @@ app.addEventListener('change', guarded(async e => {
 }));
 
 window.addEventListener('hashchange', render);
+initSwipe(go);
 // Another tab or the app coming back from the background: show fresh data.
 window.addEventListener('storage', e => { if (e.key === store.KEY) render(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.querySelector('form')) render(); });
