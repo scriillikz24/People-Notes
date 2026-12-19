@@ -30,7 +30,7 @@ let hooks = { navigate: () => {}, fullFor: () => '', onLow: () => {} };
 // finger's speed (v0 in px/s).
 function spring(from, to, v0, onFrame, onDone) {
   if (reduced()) { onFrame(to); onDone(); return () => {}; }
-  const response = 0.42, damping = 0.92;
+  const response = 0.36, damping = 0.94;
   const k = (2 * Math.PI / response) ** 2, c = 4 * Math.PI * damping / response;
   let x = from - to, v = v0, last = performance.now(), raf = 0, live = true;
   const step = now => {
@@ -89,10 +89,11 @@ function measure() {
   S.yMin = Math.max(S.yPeek + 40, H - S.minH);
 }
 
-// The orbit gets whatever the resting card leaves free.
+// The orbit is laid out above the drawer; when the drawer tucks away, the
+// orbit glides down into the middle of the freed space, moved by the card's
+// own position in the same frame (a transform, so nothing is laid out again).
 function setRoom() {
-  const low = S.mode === 'full' ? S.low : S.mode;
-  S.stage.style.setProperty('--peek-h', `${low === 'min' ? S.minH : S.peekH}px`);
+  S.stage.style.setProperty('--peek-h', `${S.peekH}px`);
 }
 
 const target = mode => (mode === 'full' ? S.yFull : mode === 'min' ? S.yMin : S.yPeek);
@@ -109,6 +110,7 @@ function apply(y) {
   // One after the other, so the two never show at once.
   const tuck = clamp((y - S.yPeek) / Math.max(1, S.yMin - S.yPeek));   // 0 drawer, 1 tucked away
   S.peek.style.opacity = Math.min(clamp(1 - p / 0.2), clamp(1 - tuck * 1.6)).toFixed(3);
+  if (S.orbit) S.orbit.style.transform = `translate3d(0, ${(tuck * (S.peekH - S.minH) / 2).toFixed(2)}px, 0)`;
   S.full.style.opacity = clamp((p - 0.2) / 0.38).toFixed(3);
 }
 
@@ -140,7 +142,7 @@ export function update(app, parts) {
   S.labels = parts.labels;
   if (fresh && parts.low) S.low = parts.low;
   const mode = parts.mode === 'full' ? 'full' : S.low;
-  if (parts.base !== S.baseHtml) { S.base.innerHTML = parts.base; S.baseHtml = parts.base; }
+  if (parts.base !== S.baseHtml) { S.base.innerHTML = parts.base; S.baseHtml = parts.base; S.orbit = S.base.querySelector('.orbit-wrap'); }
   if (parts.peek !== S.peekHtml) { S.peek.innerHTML = parts.peek; S.peekHtml = parts.peek; }
   S.peekId = parts.peekId || null;
   if (parts.full != null && (parts.full !== S.fullHtml || parts.fullId !== S.fullId)) {
@@ -157,7 +159,7 @@ export function update(app, parts) {
     settleFlags();
   } else if (mode !== wasMode || (!S.stop && Math.abs(S.y - target(mode)) > 1)) {
     moveTo(mode);
-  } else setRoom();
+  } else { setRoom(); if (!S.stop) apply(S.y); }
 }
 
 // ---------- modal cards ----------

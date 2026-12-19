@@ -14,7 +14,7 @@
 // pauses when the orbit is hidden (page open, a form up, app in background)
 // and with Reduce Motion it draws them once and stays still.
 
-import { C } from './orbit.js';
+import { C, SIZE } from './orbit.js';
 
 const PERIOD = 46;    // seconds per orbit at r = 60; Kepler scales the rest
 const R0 = 60;
@@ -160,10 +160,13 @@ export function attach(el, { moved } = {}) {
 
 // ---------- dragging a planet around its orbit ----------
 
+// Finger → orbit coordinates. From the drawn box, which includes every CSS
+// transform on the way (Safari's getScreenCTM can leave those out).
 function svgPoint(e) {
-  const m = svg?.getScreenCTM();
-  if (!m) return null;
-  return new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+  const b = svg?.getBoundingClientRect();
+  if (!b || !b.width) return null;
+  const k = SIZE / Math.min(b.width, b.height);          // viewBox is square, centred
+  return { x: C + (e.clientX - (b.left + b.width / 2)) * k, y: C + (e.clientY - (b.top + b.height / 2)) * k };
 }
 
 function hint(it) {
