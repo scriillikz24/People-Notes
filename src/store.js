@@ -2,21 +2,38 @@
 // two open tabs never overwrite each other's changes with stale data.
 import { emptyState, parseBackup, exportJson } from './core.js';
 
-export const KEY = 'peopleNotes.v1';
+// Schema 2 lives under its own key. The old key is left as it was: it is a
+// safety copy, and an old cached copy of the app that runs once more only
+// ever touches its own key, so it can never damage the new data.
+export const KEY = 'peopleNotes.v2';
+export const LEGACY_KEY = 'peopleNotes.v1';
+export const RESCUE_KEY = 'peopleNotes.rescue';
 const META = 'peopleNotes.meta.v1';
 
+export class StoreError extends Error {}
+
+// Raw text of the notebook as stored (new key first, else the old one).
+export function rawData(storage = globalThis.localStorage) {
+  return storage.getItem(KEY) ?? storage.getItem(LEGACY_KEY);
+}
+
 export function load(storage = globalThis.localStorage) {
+  const raw = rawData(storage);
+  if (!raw) return emptyState();
   try {
-    const raw = storage.getItem(KEY);
-    if (!raw) return emptyState();
-    // Stored data goes through the same validator as an imported backup.
+    // Stored data goes through the same validator as an imported backup;
+    // schema-1 data is upgraded here and written under KEY on the next save.
     return parseBackup(JSON.stringify({ app: 'people-notes', ...JSON.parse(raw) }));
-  } catch {
-    return emptyState();
+  } catch (err) {
+    // Never fall back to an empty notebook: the next save would write it
+    // over the real data. Keep a copy and stop instead.
+    try { if (!storage.getItem(RESCUE_KEY)) storage.setItem(RESCUE_KEY, raw); } catch { /* full storage */ }
+    throw new StoreError(err.message);
   }
 }
 
-// change: (freshState) => newState
+// change: (freshState) => newState. If the stored data can't be read,
+// load() throws and nothing is written.
 export function commit(change, storage = globalThis.localStorage) {
   const next = change(load(storage));
   storage.setItem(KEY, JSON.stringify(next));

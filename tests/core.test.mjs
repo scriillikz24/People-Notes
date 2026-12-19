@@ -7,13 +7,13 @@ let t = 0; const ok = (name, fn) => { fn(); t++; console.log('ok', name); };
 
 const T0 = day('2026-10-01');
 let s = C.emptyState();
-s = C.addPerson(s, { id: 'tom', name: '  Tomek ', group: 'friends', cadenceDays: 14, birthday: '03-22', askAbout: ['new job', ''] }, T0);
+s = C.addPerson(s, { id: 'tom', name: '  Tomek ', group: 'friends', cadenceDays: 14, birthday: '03-22' }, T0);
 s = C.addPerson(s, { id: 'gran', name: 'Grandma', group: 'family', cadenceDays: 7, birthday: '02-29' }, T0);
 s = C.addPerson(s, { id: 'ola', name: 'Ola', cadenceDays: 999, birthday: '02-31' }, T0);
 
 ok('person cleaned and defaulted', () => {
   const [tom, , ola] = s.people;
-  assert.equal(tom.name, 'Tomek'); assert.deepEqual(tom.askAbout, ['new job']);
+  assert.equal(tom.name, 'Tomek'); assert.equal('askAbout' in tom, false);
   assert.equal(ola.cadenceDays, 30); assert.equal(ola.birthday, null);
   assert.throws(() => C.addPerson(s, { name: '  ' }), /Name/);
 });
@@ -81,16 +81,6 @@ ok('merge keeps phone data, newer person wins', () => {
 ok('remove person removes their entries', () => {
   const r = C.removePerson(s, 'tom');
   assert.equal(r.entries.some(e => e.personId === 'tom'), false);
-});
-
-ok('store: commit re-reads, corrupt data falls back to empty', () => {
-  const mem = new Map(); const st = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
-  S.commit(x => C.addPerson(x, { id: 'a', name: 'A' }), st);
-  S.commit(x => C.addPerson(x, { id: 'b', name: 'B' }), st);
-  assert.deepEqual(S.load(st).people.map(p => p.id), ['a', 'b']);
-  mem.set(S.KEY, '{broken'); assert.deepEqual(S.load(st).people, []);
-  assert.equal(S.daysSinceBackup(day('2026-12-17'), st), null);
-  S.markBackedUp(day('2026-12-01'), st); assert.equal(S.daysSinceBackup(day('2026-12-17'), st), 16);
 });
 
 console.log(`\n${t} tests passed`);

@@ -26,6 +26,19 @@ Pages does that for free.
 Your notes are not uploaded anywhere: GitHub only serves the app's code.
 The data lives in the phone's storage for this app.
 
+## Follow-ups and Things I know
+
+**Next time, ask** holds questions for your next chat. Give one a date (the
+day of their interview, exam or trip) and it becomes a follow-up: from the
+day after, their dot sparks on the orbit and they come first in the drawer,
+even if they are not due, for two weeks.
+
+When you log a talk, tick the questions you asked. Type what they said and
+the answer goes to **Things I know** on their page, with the question it
+answers. You can also add facts yourself, or tick "Also add it to Things I
+know" on a note. Facts fade as they age; after a year the app asks "Still
+true?": **Yes** marks it true today, **Changed** lets you rewrite it.
+
 ## Backups
 
 Your notebook exists only on this phone. Use the download icon on the home
@@ -36,16 +49,16 @@ deletes anything already on the phone. The app reminds you after 14 days.
 ## Updating the app
 
 Upload the changed files to the same repository and raise `VERSION` in
-`sw.js` (for example `people-notes-1.0.1`). Open the app twice: the first
+`sw.js` (for example `people-notes-1.1.1`). Open the app twice: the first
 start fetches the update, the second uses it. Your notes are kept.
 
 ## How it works
 
 | File | What it does |
 |---|---|
-| `src/core.js` | People, talks, notes, the warmth status, birthdays, backup. Pure functions, no browser needed. |
+| `src/core.js` | People, talks, notes, asks and follow-ups, facts, the warmth status, birthdays, backup. Pure functions, no browser needed. |
 | `src/orbit.js` | Turns "days since you talked ÷ their rhythm" into a place on the orbit; keeps dots and names apart. |
-| `src/store.js` | Saves to `localStorage` (`peopleNotes.v1`); re-reads before every write so two tabs never overwrite each other. |
+| `src/store.js` | Saves to `localStorage` (`peopleNotes.v2`); re-reads before every write so two tabs never overwrite each other. If the saved data can't be read, it writes nothing and the app shows a screen to save the raw data instead. |
 | `src/app.js` | The screens: orbit home, person page, write a page, add/edit, backup. |
 | `src/app.css`, `src/fonts.css`, `fonts/` | The look. Fonts are bundled (SIL Open Font License, see `fonts/LICENSE-*`). |
 | `sw.js`, `manifest.webmanifest` | Offline cache and Home Screen install. |
@@ -56,9 +69,22 @@ close ring. A **note** ("Just a note") is only something to remember.
 Rings: *close* = under half their rhythm, *ok* = under their rhythm,
 *due* = past it, dashed = more than 1.5 times past it (drifting).
 
+## Data versions
+
+Version 1.1 stores schema 2 under a new key, `peopleNotes.v2`. On first
+start it reads the old `peopleNotes.v1` data and upgrades it (old "ask"
+lines become open questions); the old key is left untouched as a safety
+copy. Backups from 1.0 can still be restored.
+
+Every load goes through `parseBackup` in `core.js`, which copies only the
+fields it knows. A new field must be added there too, or it is dropped on
+the next save.
+
 ## Tests
 
 ```
 node tests/core.test.mjs
+node tests/asks.test.mjs
+node tests/store.test.mjs
 node tests/orbit.test.mjs
 ```
