@@ -24,6 +24,32 @@ const GLOW = { earth: '#7FB2FF', mars: '#FF9A6B', jupiter: '#F6C996', saturn: '#
 // Saturn's ring, as an even-odd band (outer ellipse minus inner).
 const ring = (rx, ry, rx2, ry2) => `M${-rx},0a${rx},${ry} 0 1,0 ${2 * rx},0a${rx},${ry} 0 1,0 ${-2 * rx},0ZM${-rx2},0a${rx2},${ry2} 0 1,0 ${2 * rx2},0a${rx2},${ry2} 0 1,0 ${-2 * rx2},0Z`;
 
+// ---------- drawing helpers (unit circle: radius 1) ----------
+
+const f2 = n => n.toFixed(3);
+// A band across a planet with wavy edges (turbulent cloud belts).
+function wavyBand(y0, y1, amp, waves, phase, fill, opacity = 1) {
+  const N = 28, top = [], bot = [];
+  for (let i = 0; i <= N; i++) {
+    const x = -1.05 + 2.1 * i / N;
+    top.push(`${f2(x)},${f2(y0 + amp * Math.sin(x * waves + phase))}`);
+    bot.push(`${f2(x)},${f2(y1 + amp * 0.8 * Math.sin(x * waves * 1.3 + phase + 1.7))}`);
+  }
+  return `<path d="M${top.join('L')}L${bot.reverse().join('L')}Z" fill="${fill}" opacity="${opacity}"/>`;
+}
+// A crater: dark floor, a lit rim toward the upper left, a soft shadow inside.
+function crater(cx, cy, r, floor = '#6E675F', rim = '#E2DAD0') {
+  return `<circle cx="${f2(cx)}" cy="${f2(cy)}" r="${f2(r)}" fill="${floor}" opacity="0.55"/>
+    <circle cx="${f2(cx + r * 0.18)}" cy="${f2(cy + r * 0.18)}" r="${f2(r * 0.78)}" fill="#000" opacity="0.12"/>
+    <path d="M${f2(cx - r)},${f2(cy)}A${f2(r)},${f2(r)} 0 0,1 ${f2(cx)},${f2(cy - r)}" fill="none" stroke="${rim}" stroke-width="${f2(r * 0.28)}" stroke-linecap="round" opacity="0.5"/>`;
+}
+// A soft cloud streak: a wide faint stroke under a thin brighter one.
+function cloud(d, w = 0.12, o = 0.55, color = '#FFFFFF') {
+  return `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" opacity="${(o * 0.4).toFixed(2)}"/>
+    <path d="${d}" fill="none" stroke="${color}" stroke-width="${(w * 0.4).toFixed(3)}" stroke-linecap="round" opacity="${o}"/>`;
+}
+const grain = (o = 0.5) => `<image href="img/grain.png" x="-1" y="-1" width="2" height="2" preserveAspectRatio="none" opacity="${o}"/>`;
+
 // Everything the planets and the sun share. Ids are prefixed "pn-".
 export function defs() {
   return `<defs>
@@ -32,9 +58,10 @@ export function defs() {
     <radialGradient id="pn-shade" cx="0.82" cy="0.5" r="1.05" fx="0.86" fy="0.5">
       <stop offset="0" stop-color="#FFF8E6" stop-opacity="0.28"/>
       <stop offset="0.24" stop-color="#FFF8E6" stop-opacity="0"/>
-      <stop offset="0.42" stop-color="#02040C" stop-opacity="0.18"/>
-      <stop offset="0.55" stop-color="#02040C" stop-opacity="0.72"/>
-      <stop offset="0.7" stop-color="#02040C" stop-opacity="0.9"/>
+      <stop offset="0.4" stop-color="#02040C" stop-opacity="0.12"/>
+      <stop offset="0.49" stop-color="#02040C" stop-opacity="0.45"/>
+      <stop offset="0.58" stop-color="#02040C" stop-opacity="0.78"/>
+      <stop offset="0.72" stop-color="#02040C" stop-opacity="0.92"/>
     </radialGradient>
     <radialGradient id="pn-sun" cx="0.45" cy="0.42" r="0.6">
       <stop offset="0" stop-color="#FFFBEA"/><stop offset="0.45" stop-color="#FFE69A"/>
@@ -49,96 +76,166 @@ export function defs() {
     </radialGradient>
     ${TYPES.map(t => `<radialGradient id="pn-glow-${t}" r="0.5"><stop offset="0.5" stop-color="${GLOW[t]}" stop-opacity="0.6"/><stop offset="0.72" stop-color="${GLOW[t]}" stop-opacity="0.2"/><stop offset="1" stop-color="${GLOW[t]}" stop-opacity="0"/></radialGradient>`).join('')}
     <radialGradient id="pn-moon" cx="0.4" cy="0.35" r="0.65"><stop offset="0" stop-color="#F4F2EE"/><stop offset="1" stop-color="#9C978F"/></radialGradient>
-    <linearGradient id="pn-g-earth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4C8FE8"/><stop offset="1" stop-color="#1F4BA5"/></linearGradient>
-    <linearGradient id="pn-g-mars" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E2814A"/><stop offset="1" stop-color="#A9452A"/></linearGradient>
-    <linearGradient id="pn-g-neptune" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5E8FF0"/><stop offset="1" stop-color="#2944A8"/></linearGradient>
-    <linearGradient id="pn-g-uranus" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BDF0F2"/><stop offset="1" stop-color="#6CC3CF"/></linearGradient>
-    <linearGradient id="pn-g-venus" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F7E3B0"/><stop offset="1" stop-color="#D4A55F"/></linearGradient>
-    <linearGradient id="pn-g-mercury" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C4BFB7"/><stop offset="1" stop-color="#7C766F"/></linearGradient>
-    <linearGradient id="pn-g-ring" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#C9B07E"/><stop offset="0.5" stop-color="#F0DDB2"/><stop offset="1" stop-color="#B99C68"/></linearGradient>
+    <!-- Depth for every planet: darker toward the edge, a bright rim of
+         atmosphere on the sunlit side, a glint on oceans and clouds. -->
+    <radialGradient id="pn-limb" r="0.5">
+      <stop offset="0.55" stop-color="#03050E" stop-opacity="0"/>
+      <stop offset="0.85" stop-color="#03050E" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#03050E" stop-opacity="0.42"/>
+    </radialGradient>
+    <linearGradient id="pn-rim-warm" x1="0" y1="0.5" x2="1" y2="0.5">
+      <stop offset="0.55" stop-color="#FFF3DC" stop-opacity="0"/><stop offset="1" stop-color="#FFF3DC" stop-opacity="0.75"/>
+    </linearGradient>
+    <linearGradient id="pn-rim-blue" x1="0" y1="0.5" x2="1" y2="0.5">
+      <stop offset="0.5" stop-color="#BFE0FF" stop-opacity="0"/><stop offset="1" stop-color="#CFE8FF" stop-opacity="0.9"/>
+    </linearGradient>
+    <radialGradient id="pn-spec" r="0.5"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.38"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+
+    <radialGradient id="pn-g-earth" cx="0.42" cy="0.4" r="0.66"><stop offset="0" stop-color="#4F98EE"/><stop offset="0.7" stop-color="#2459B8"/><stop offset="1" stop-color="#173A82"/></radialGradient>
+    <linearGradient id="pn-land" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#78B463"/><stop offset="0.6" stop-color="#4E8A44"/><stop offset="1" stop-color="#3B6E37"/></linearGradient>
+    <linearGradient id="pn-desert" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#DEC586"/><stop offset="1" stop-color="#B58C55"/></linearGradient>
+    <radialGradient id="pn-g-mars" cx="0.42" cy="0.38" r="0.68"><stop offset="0" stop-color="#F29C63"/><stop offset="0.65" stop-color="#C55A30"/><stop offset="1" stop-color="#8A381D"/></radialGradient>
+    <linearGradient id="pn-g-jupiter" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A89277"/><stop offset="0.25" stop-color="#E7D2B0"/><stop offset="0.75" stop-color="#E3CCA6"/><stop offset="1" stop-color="#A08A70"/></linearGradient>
+    <radialGradient id="pn-grs" cx="0.45" cy="0.45" r="0.6"><stop offset="0" stop-color="#E07B52"/><stop offset="0.7" stop-color="#BE5638"/><stop offset="1" stop-color="#A8492F"/></radialGradient>
+    <linearGradient id="pn-g-saturn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B9AE95"/><stop offset="0.3" stop-color="#EBD7A6"/><stop offset="1" stop-color="#D7BC86"/></linearGradient>
+    <linearGradient id="pn-ring-b" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#D8BF8C"/><stop offset="0.5" stop-color="#F4E3BA"/><stop offset="1" stop-color="#CDB27E"/></linearGradient>
+    <radialGradient id="pn-g-neptune" cx="0.42" cy="0.38" r="0.68"><stop offset="0" stop-color="#6A9BF6"/><stop offset="0.65" stop-color="#3155C6"/><stop offset="1" stop-color="#1C2C80"/></radialGradient>
+    <radialGradient id="pn-g-uranus" cx="0.42" cy="0.38" r="0.68"><stop offset="0" stop-color="#D5F8F8"/><stop offset="0.6" stop-color="#97D9DF"/><stop offset="1" stop-color="#5EAEBF"/></radialGradient>
+    <radialGradient id="pn-g-venus" cx="0.42" cy="0.38" r="0.68"><stop offset="0" stop-color="#FBEDC4"/><stop offset="0.6" stop-color="#E7C584"/><stop offset="1" stop-color="#B98A4C"/></radialGradient>
+    <radialGradient id="pn-g-mercury" cx="0.42" cy="0.38" r="0.68"><stop offset="0" stop-color="#C9C1B5"/><stop offset="0.6" stop-color="#958C81"/><stop offset="1" stop-color="#635C55"/></radialGradient>
 
     <g id="pn-earth">
       <circle r="1" fill="url(#pn-g-earth)"/>
       <g clip-path="url(#pn-unit)">
-        <path d="M-0.62,-0.52C-0.3,-0.78 0.1,-0.62 0.06,-0.32C0.02,-0.06 -0.33,-0.02 -0.44,0.24C-0.54,0.46 -0.86,0.22 -0.82,-0.1Z" fill="#5E9C52"/>
-        <path d="M-0.3,-0.45C-0.15,-0.55 0,-0.45 -0.05,-0.35C-0.12,-0.25 -0.28,-0.32 -0.3,-0.45Z" fill="#B59A62"/>
-        <path d="M0.26,0.04C0.52,-0.12 0.82,0.04 0.76,0.36C0.7,0.62 0.4,0.76 0.26,0.56C0.15,0.4 0.1,0.2 0.26,0.04Z" fill="#6AA65A"/>
-        <path d="M-0.2,0.55C-0.05,0.48 0.1,0.62 0,0.78C-0.12,0.86 -0.3,0.72 -0.2,0.55Z" fill="#5E9C52"/>
-        <ellipse cx="0" cy="-0.98" rx="0.6" ry="0.2" fill="#F4F8FF"/>
-        <ellipse cx="0" cy="0.99" rx="0.5" ry="0.16" fill="#F4F8FF"/>
-        <path d="M-0.95,-0.12C-0.45,-0.3 0.15,-0.04 0.85,-0.26M-0.7,0.38C-0.2,0.25 0.3,0.48 0.9,0.3M-0.4,-0.7C0,-0.82 0.4,-0.66 0.7,-0.74" fill="none" stroke="#FFFFFF" stroke-width="0.09" stroke-linecap="round" opacity="0.55"/>
+        <g fill="none" stroke="#7DC0F5" stroke-width="0.1" opacity="0.35" stroke-linejoin="round">
+          <path d="M-0.15,-0.62C0.05,-0.7 0.32,-0.62 0.42,-0.48C0.55,-0.32 0.45,-0.2 0.3,-0.16C0.38,-0.02 0.46,0.12 0.38,0.3C0.3,0.5 0.18,0.62 0.08,0.58C0.02,0.45 0.06,0.3 -0.02,0.16C-0.12,0.04 -0.26,0.02 -0.3,-0.12C-0.36,-0.3 -0.3,-0.52 -0.15,-0.62Z"/>
+          <path d="M-0.92,-0.3C-0.78,-0.42 -0.6,-0.36 -0.58,-0.2C-0.56,-0.06 -0.66,0.04 -0.62,0.18C-0.58,0.32 -0.68,0.5 -0.8,0.56C-0.9,0.5 -0.98,0.2 -0.98,-0.05Z"/>
+        </g>
+        <path d="M-0.15,-0.62C0.05,-0.7 0.32,-0.62 0.42,-0.48C0.55,-0.32 0.45,-0.2 0.3,-0.16C0.38,-0.02 0.46,0.12 0.38,0.3C0.3,0.5 0.18,0.62 0.08,0.58C0.02,0.45 0.06,0.3 -0.02,0.16C-0.12,0.04 -0.26,0.02 -0.3,-0.12C-0.36,-0.3 -0.3,-0.52 -0.15,-0.62Z" fill="url(#pn-land)"/>
+        <path d="M0.05,0.02C0.18,-0.04 0.32,0.02 0.34,0.14C0.32,0.26 0.2,0.3 0.1,0.24C0.02,0.18 0,0.08 0.05,0.02Z" fill="url(#pn-desert)"/>
+        <path d="M-0.12,-0.48C0,-0.55 0.16,-0.5 0.2,-0.4C0.14,-0.32 -0.02,-0.34 -0.12,-0.48Z" fill="#3A6A35" opacity="0.7"/>
+        <path d="M-0.92,-0.3C-0.78,-0.42 -0.6,-0.36 -0.58,-0.2C-0.56,-0.06 -0.66,0.04 -0.62,0.18C-0.58,0.32 -0.68,0.5 -0.8,0.56C-0.9,0.5 -0.98,0.2 -0.98,-0.05Z" fill="url(#pn-land)"/>
+        <path d="M-0.84,-0.12C-0.74,-0.16 -0.68,-0.06 -0.72,0.04C-0.78,0.08 -0.86,0.02 -0.84,-0.12Z" fill="url(#pn-desert)" opacity="0.85"/>
+        <path d="M0.62,-0.28C0.76,-0.34 0.9,-0.22 0.94,-0.05C0.96,0.1 0.86,0.16 0.76,0.1C0.66,0.04 0.6,-0.12 0.62,-0.28Z" fill="url(#pn-land)"/>
+        <ellipse cx="0.58" cy="0.46" rx="0.09" ry="0.05" fill="#5E9A50"/><ellipse cx="0.7" cy="0.55" rx="0.05" ry="0.03" fill="#5E9A50"/>
+        <ellipse cx="-0.42" cy="0.72" rx="0.08" ry="0.04" fill="#5E9A50"/>
+        <ellipse cx="0" cy="-1" rx="0.78" ry="0.3" fill="#F1F7FF" opacity="0.35"/><ellipse cx="0" cy="-1" rx="0.62" ry="0.22" fill="#F4F9FF" opacity="0.95"/>
+        <ellipse cx="0" cy="1.01" rx="0.68" ry="0.26" fill="#F1F7FF" opacity="0.35"/><ellipse cx="0" cy="1.01" rx="0.52" ry="0.18" fill="#F4F9FF" opacity="0.95"/>
+        ${cloud('M-0.95,-0.05C-0.6,-0.2 -0.2,0.05 0.2,-0.08C0.5,-0.18 0.75,-0.05 0.98,-0.12', 0.14, 0.6)}
+        ${cloud('M-0.85,0.42C-0.45,0.32 -0.05,0.52 0.35,0.4C0.6,0.33 0.8,0.45 0.95,0.38', 0.12, 0.5)}
+        ${cloud('M-0.7,-0.66C-0.35,-0.76 0.05,-0.62 0.45,-0.72C0.6,-0.76 0.72,-0.7 0.82,-0.66', 0.1, 0.45)}
+        ${cloud('M-0.3,0.16C-0.15,0.1 0,0.2 0.15,0.14', 0.08, 0.4)}
+        <path d="M0.62,-0.42a0.06,0.06 0 1,1 -0.07,-0.06a0.11,0.11 0 1,1 0.13,0.12a0.16,0.16 0 0,1 -0.2,-0.1" fill="none" stroke="#FFFFFF" stroke-width="0.035" stroke-linecap="round" opacity="0.75"/>
       </g>
-      <circle r="1.03" fill="none" stroke="#9CC6FF" stroke-width="0.06" opacity="0.55"/>
     </g>
     <g id="pn-mars">
       <circle r="1" fill="url(#pn-g-mars)"/>
       <g clip-path="url(#pn-unit)">
-        <path d="M-0.8,0.1C-0.5,-0.1 -0.2,0.15 0.1,0.05C0.4,-0.05 0.6,0.2 0.9,0.1L0.9,0.35C0.5,0.45 0.2,0.3 -0.1,0.4C-0.4,0.5 -0.6,0.3 -0.9,0.4Z" fill="#7E3418" opacity="0.45"/>
-        <ellipse cx="-0.35" cy="-0.35" rx="0.22" ry="0.12" fill="#8B3A1B" opacity="0.4"/>
-        <circle cx="0.4" cy="-0.2" r="0.08" fill="#6E2C14" opacity="0.5"/>
-        <ellipse cx="0.05" cy="-0.95" rx="0.38" ry="0.13" fill="#FFF3EA"/>
+        <path d="M0.12,-0.58C0.34,-0.64 0.58,-0.48 0.52,-0.26C0.47,-0.1 0.64,0.04 0.52,0.18C0.4,0.3 0.24,0.16 0.19,-0.02C0.13,-0.2 -0.02,-0.46 0.12,-0.58Z" fill="#6E2C14" opacity="0.42"/>
+        <path d="M-0.62,-0.32C-0.48,-0.4 -0.34,-0.3 -0.38,-0.18C-0.44,-0.08 -0.6,-0.14 -0.62,-0.32Z" fill="#7A3218" opacity="0.3"/>
+        ${wavyBand(0.3, 0.55, 0.06, 5, 0.4, '#7A3218', 0.32)}
+        <path d="M-0.74,0.3C-0.56,0.2 -0.4,0.14 -0.12,-0.04" fill="none" stroke="#5A220E" stroke-width="0.05" stroke-linecap="round" opacity="0.6"/>
+        <path d="M-0.75,0.26C-0.57,0.16 -0.41,0.1 -0.13,-0.08" fill="none" stroke="#F7B48A" stroke-width="0.02" stroke-linecap="round" opacity="0.45"/>
+        ${crater(-0.36, -0.58, 0.07, '#8C3B1C', '#F6B08A')}${crater(0.64, 0.36, 0.06, '#8C3B1C', '#F6B08A')}
+        ${crater(-0.12, 0.66, 0.05, '#8C3B1C', '#F6B08A')}${crater(0.36, -0.76, 0.04, '#8C3B1C', '#F6B08A')}
+        <ellipse cx="0.04" cy="-0.97" rx="0.5" ry="0.2" fill="#FFE9DC" opacity="0.4"/>
+        <ellipse cx="0.04" cy="-0.97" rx="0.36" ry="0.13" fill="#FFF6F0"/>
+        ${grain(0.9)}
       </g>
     </g>
     <g id="pn-jupiter">
-      <circle r="1" fill="#D9B58C"/>
+      <circle r="1" fill="url(#pn-g-jupiter)"/>
       <g clip-path="url(#pn-unit)">
-        <rect x="-1" y="-0.78" width="2" height="0.16" fill="#B8875C"/>
-        <rect x="-1" y="-0.46" width="2" height="0.22" fill="#EBD6B2"/>
-        <path d="M-1,-0.2C-0.5,-0.26 0,-0.14 0.5,-0.22C0.7,-0.25 0.9,-0.2 1,-0.22L1,0.02C0.5,0.06 0,-0.04 -1,0.04Z" fill="#A87248"/>
-        <rect x="-1" y="0.12" width="2" height="0.16" fill="#E6CBA2"/>
-        <path d="M-1,0.38C-0.4,0.34 0.3,0.44 1,0.36L1,0.52C0.3,0.58 -0.4,0.48 -1,0.54Z" fill="#B98A5E"/>
-        <rect x="-1" y="0.7" width="2" height="0.3" fill="#C9A57D"/>
-        <ellipse cx="0.34" cy="0.3" rx="0.24" ry="0.13" fill="#E9C3A0"/>
-        <ellipse cx="0.34" cy="0.3" rx="0.17" ry="0.085" fill="#C35A3B"/>
+        ${wavyBand(-0.7, -0.62, 0.015, 9, 0.2, '#9C7552', 0.8)}
+        ${wavyBand(-0.52, -0.4, 0.025, 7, 1.1, '#B98A5E')}
+        ${wavyBand(-0.3, -0.08, 0.035, 8, 2.0, '#9E623A')}
+        ${wavyBand(-0.06, 0.1, 0.02, 6, 0.7, '#F4E8D2', 0.85)}
+        ${wavyBand(0.12, 0.3, 0.035, 8, 2.6, '#A86C42')}
+        ${wavyBand(0.42, 0.5, 0.02, 7, 1.4, '#B98C62')}
+        ${wavyBand(0.64, 0.7, 0.015, 9, 3.0, '#A0815F', 0.8)}
+        <g fill="none" stroke="#7E4B2C" stroke-width="0.025" stroke-linecap="round" opacity="0.55">
+          <path d="M-0.6,-0.06C-0.55,0.02 -0.48,0.04 -0.42,0.08"/><path d="M-0.1,-0.07C-0.04,0.01 0.04,0.03 0.1,0.07"/><path d="M0.5,-0.06C0.56,0.01 0.62,0.03 0.7,0.06"/>
+        </g>
+        <ellipse cx="0.32" cy="0.38" rx="0.27" ry="0.15" fill="#F4DCC0" opacity="0.85"/>
+        <ellipse cx="0.32" cy="0.38" rx="0.2" ry="0.1" fill="url(#pn-grs)"/>
+        <ellipse cx="0.31" cy="0.375" rx="0.11" ry="0.05" fill="none" stroke="#F0A27E" stroke-width="0.025" opacity="0.7"/>
+        <ellipse cx="-0.38" cy="0.52" rx="0.07" ry="0.035" fill="#FFF6E8" opacity="0.9"/>
+        <ellipse cx="-0.12" cy="0.55" rx="0.05" ry="0.025" fill="#FFF6E8" opacity="0.85"/>
+        <ellipse cx="-0.55" cy="-0.45" rx="0.06" ry="0.03" fill="#FFF6E8" opacity="0.7"/>
       </g>
     </g>
     <g id="pn-saturn">
-      <g transform="rotate(-20)"><path d="${ring(2.15, 0.52, 1.32, 0.32)}" fill="url(#pn-g-ring)" fill-rule="evenodd" opacity="0.92"/>
-        <ellipse rx="1.72" ry="0.415" fill="none" stroke="#6E5C40" stroke-width="0.06" opacity="0.6"/></g>
-      <circle r="1" fill="#E4CC98"/>
-      <g clip-path="url(#pn-unit)">
-        <rect x="-1" y="-0.62" width="2" height="0.18" fill="#CDB07A"/>
-        <rect x="-1" y="-0.16" width="2" height="0.12" fill="#D6BC88"/>
-        <rect x="-1" y="0.3" width="2" height="0.2" fill="#C8A86F"/>
+      <g transform="rotate(-20)" opacity="0.95">
+        <path d="${ring(1.5, 0.36, 1.24, 0.298)}" fill="#BBA27A" fill-rule="evenodd" opacity="0.4"/>
+        <path d="${ring(1.95, 0.468, 1.5, 0.36)}" fill="url(#pn-ring-b)" fill-rule="evenodd"/>
+        <path d="${ring(2.32, 0.557, 2.03, 0.487)}" fill="#D8C090" fill-rule="evenodd" opacity="0.88"/>
+        <ellipse rx="2.2" ry="0.528" fill="none" stroke="#7E6A48" stroke-width="0.018" opacity="0.7"/>
+        <ellipse rx="1.72" ry="0.413" fill="none" stroke="#C4A671" stroke-width="0.04" opacity="0.6"/>
       </g>
-      <g transform="rotate(-20)" clip-path="url(#pn-lower)"><path d="${ring(2.15, 0.52, 1.32, 0.32)}" fill="url(#pn-g-ring)" fill-rule="evenodd" opacity="0.92"/>
-        <ellipse rx="1.72" ry="0.415" fill="none" stroke="#6E5C40" stroke-width="0.06" opacity="0.6"/></g>
+      <circle r="1" fill="url(#pn-g-saturn)"/>
+      <g clip-path="url(#pn-unit)">
+        <ellipse cx="0" cy="-0.95" rx="0.42" ry="0.16" fill="#8E9A8C" opacity="0.6"/>
+        ${wavyBand(-0.62, -0.5, 0.012, 6, 0.3, '#CDB07A', 0.8)}
+        ${wavyBand(-0.2, -0.1, 0.01, 6, 1.2, '#D8BE89', 0.7)}
+        ${wavyBand(0.22, 0.38, 0.015, 6, 2.2, '#C6A56C', 0.75)}
+        ${wavyBand(0.58, 0.66, 0.01, 6, 0.9, '#C9AA74', 0.6)}
+        <path d="${ring(1.05, 0.25, 0.9, 0.2)}" transform="rotate(-20) translate(0 0.12)" fill="#5E4E34" fill-rule="evenodd" opacity="0.3"/>
+      </g>
+      <g transform="rotate(-20)" clip-path="url(#pn-lower)" opacity="0.95">
+        <path d="${ring(1.5, 0.36, 1.24, 0.298)}" fill="#BBA27A" fill-rule="evenodd" opacity="0.4"/>
+        <path d="${ring(1.95, 0.468, 1.5, 0.36)}" fill="url(#pn-ring-b)" fill-rule="evenodd"/>
+        <path d="${ring(2.32, 0.557, 2.03, 0.487)}" fill="#D8C090" fill-rule="evenodd" opacity="0.88"/>
+        <ellipse rx="2.2" ry="0.528" fill="none" stroke="#7E6A48" stroke-width="0.018" opacity="0.7"/>
+        <ellipse rx="1.72" ry="0.413" fill="none" stroke="#C4A671" stroke-width="0.04" opacity="0.6"/>
+      </g>
     </g>
     <g id="pn-neptune">
       <circle r="1" fill="url(#pn-g-neptune)"/>
       <g clip-path="url(#pn-unit)">
-        <path d="M-1,-0.3C-0.4,-0.38 0.4,-0.24 1,-0.34L1,-0.24C0.4,-0.14 -0.4,-0.28 -1,-0.2Z" fill="#8FB3FF" opacity="0.45"/>
-        <path d="M-1,0.36C-0.3,0.3 0.4,0.44 1,0.34L1,0.42C0.4,0.52 -0.3,0.38 -1,0.44Z" fill="#8FB3FF" opacity="0.35"/>
-        <ellipse cx="-0.28" cy="0.08" rx="0.2" ry="0.1" fill="#16246A" opacity="0.7"/>
-        <path d="M-0.5,-0.05C-0.35,-0.1 -0.15,-0.08 -0.05,-0.02" fill="none" stroke="#E6EEFF" stroke-width="0.06" stroke-linecap="round" opacity="0.7"/>
+        ${wavyBand(-0.42, -0.3, 0.03, 5, 0.6, '#86ACFF', 0.35)}
+        ${wavyBand(0.3, 0.42, 0.03, 5, 2.1, '#86ACFF', 0.3)}
+        ${wavyBand(0.62, 0.74, 0.02, 4, 1.0, '#1A2878', 0.35)}
+        <ellipse cx="-0.25" cy="0.1" rx="0.22" ry="0.11" fill="#4A6FD6" opacity="0.6"/>
+        <ellipse cx="-0.27" cy="0.1" rx="0.16" ry="0.075" fill="#14215F"/>
+        ${cloud('M-0.5,-0.04C-0.36,-0.1 -0.16,-0.08 -0.04,-0.02', 0.07, 0.8, '#EEF4FF')}
+        ${cloud('M0.2,-0.5C0.4,-0.56 0.6,-0.5 0.78,-0.54', 0.06, 0.6, '#EEF4FF')}
+        ${cloud('M0.3,0.52C0.45,0.48 0.6,0.52 0.7,0.5', 0.05, 0.5, '#EEF4FF')}
       </g>
-      <circle r="1.03" fill="none" stroke="#9DB8FF" stroke-width="0.05" opacity="0.45"/>
     </g>
     <g id="pn-uranus">
-      <g transform="rotate(78)"><ellipse rx="1.6" ry="0.34" fill="none" stroke="#DDF4F6" stroke-width="0.05" opacity="0.5"/></g>
+      <g transform="rotate(78)"><ellipse rx="1.6" ry="0.34" fill="none" stroke="#DDF4F6" stroke-width="0.045" opacity="0.5"/><ellipse rx="1.75" ry="0.37" fill="none" stroke="#DDF4F6" stroke-width="0.02" opacity="0.35"/></g>
       <circle r="1" fill="url(#pn-g-uranus)"/>
       <g clip-path="url(#pn-unit)">
-        <rect x="-0.32" y="-1" width="0.12" height="2" fill="#E0FAFB" opacity="0.35"/>
-        <rect x="0.22" y="-1" width="0.08" height="2" fill="#5AB0BD" opacity="0.3"/>
+        <circle cx="-0.38" cy="-0.12" r="0.6" fill="#FFFFFF" opacity="0.16"/>
+        <circle cx="-0.38" cy="-0.12" r="0.32" fill="#FFFFFF" opacity="0.16"/>
+        <g fill="none" stroke="#5FB0BE" opacity="0.18"><circle cx="-0.38" cy="-0.12" r="0.85" stroke-width="0.06"/><circle cx="-0.38" cy="-0.12" r="1.15" stroke-width="0.08"/></g>
       </g>
-      <g transform="rotate(78)" clip-path="url(#pn-lower)"><ellipse rx="1.6" ry="0.34" fill="none" stroke="#DDF4F6" stroke-width="0.05" opacity="0.5"/></g>
+      <g transform="rotate(78)" clip-path="url(#pn-lower)"><ellipse rx="1.6" ry="0.34" fill="none" stroke="#DDF4F6" stroke-width="0.045" opacity="0.5"/><ellipse rx="1.75" ry="0.37" fill="none" stroke="#DDF4F6" stroke-width="0.02" opacity="0.35"/></g>
     </g>
     <g id="pn-venus">
       <circle r="1" fill="url(#pn-g-venus)"/>
-      <g clip-path="url(#pn-unit)" fill="none" stroke-linecap="round">
-        <path d="M-0.9,-0.4C-0.4,-0.6 0.3,-0.2 0.9,-0.5" stroke="#FFF6DC" stroke-width="0.14" opacity="0.5"/>
-        <path d="M-0.95,0.1C-0.3,-0.05 0.2,0.25 0.95,0.05" stroke="#E9C98A" stroke-width="0.16" opacity="0.6"/>
-        <path d="M-0.8,0.55C-0.2,0.4 0.4,0.7 0.85,0.5" stroke="#FFF6DC" stroke-width="0.12" opacity="0.45"/>
+      <g clip-path="url(#pn-unit)">
+        ${cloud('M-0.95,-0.42C-0.5,-0.62 0.1,-0.3 0.95,-0.55', 0.2, 0.45, '#FFF6DA')}
+        ${cloud('M-0.9,0.5C-0.4,0.35 0.2,0.66 0.9,0.42', 0.18, 0.4, '#FFF6DA')}
+        <g fill="none" stroke="#C0904E" stroke-linecap="round" opacity="0.5">
+          <path d="M0.95,-0.12C0.4,-0.1 0.05,-0.02 -0.3,-0.3C-0.5,-0.45 -0.7,-0.5 -0.95,-0.48" stroke-width="0.14"/>
+          <path d="M0.4,-0.1C0.1,0.05 -0.2,0.2 -0.5,0.28C-0.7,0.33 -0.85,0.32 -0.95,0.3" stroke-width="0.12"/>
+        </g>
+        ${cloud('M-0.9,0.05C-0.5,-0.08 -0.1,0.12 0.3,0.02C0.55,-0.04 0.75,0.06 0.95,0.02', 0.1, 0.35, '#FFF3D0')}
       </g>
     </g>
     <g id="pn-mercury">
       <circle r="1" fill="url(#pn-g-mercury)"/>
       <g clip-path="url(#pn-unit)">
-        <circle cx="-0.35" cy="-0.3" r="0.22" fill="#8C867E"/><circle cx="-0.38" cy="-0.33" r="0.17" fill="#9E988F"/>
-        <circle cx="0.35" cy="0.25" r="0.16" fill="#8C867E"/><circle cx="0.33" cy="0.22" r="0.12" fill="#A39D94"/>
-        <circle cx="0.05" cy="0.62" r="0.1" fill="#857F77"/>
-        <circle cx="0.5" cy="-0.45" r="0.08" fill="#857F77"/>
-        <circle cx="-0.62" cy="0.35" r="0.07" fill="#8C867E"/>
+        <path d="M-0.6,-0.1C-0.4,-0.3 -0.1,-0.2 -0.05,0.05C0,0.25 -0.3,0.35 -0.5,0.25C-0.65,0.15 -0.72,0.02 -0.6,-0.1Z" fill="#6D665E" opacity="0.4"/>
+        <path d="M0.3,0.35C0.45,0.28 0.62,0.38 0.6,0.52C0.55,0.62 0.38,0.6 0.3,0.5Z" fill="#6D665E" opacity="0.35"/>
+        ${crater(-0.35, -0.38, 0.2)}${crater(0.38, 0.18, 0.15)}${crater(0.05, 0.62, 0.1)}
+        ${crater(0.52, -0.46, 0.08)}${crater(-0.66, 0.36, 0.07)}${crater(-0.1, -0.05, 0.06)}${crater(0.72, -0.05, 0.05)}${crater(-0.3, 0.72, 0.05)}
+        <g stroke="#ECE6DC" stroke-width="0.02" opacity="0.35" stroke-linecap="round">
+          <path d="M0.18,-0.2L0.5,-0.32M0.18,-0.2L-0.05,-0.5M0.18,-0.2L0.02,0.12M0.18,-0.2L0.45,0.02"/>
+        </g>
+        <circle cx="0.18" cy="-0.2" r="0.045" fill="#F4EFE7" opacity="0.9"/>
+        ${grain(1)}
       </g>
     </g>
   </defs>`;
@@ -171,11 +268,19 @@ export function sun(cx, cy, r, label) {
 // One planet at the origin, radius R. The caller moves it into place and
 // turns the shade layer toward the sun.
 // glow: recent talks (0–1) · dim: far from the sun (0–0.5)
+// The rim of atmosphere each kind has on its sunlit edge (Mercury has none),
+// and which ones get a glint of sunlight (oceans and bright clouds).
+const RIM = { earth: 'blue', neptune: 'blue', uranus: 'blue', venus: 'warm', jupiter: 'warm', saturn: 'warm', mars: 'warm' };
+const SPEC = { earth: 1, neptune: 0.7, venus: 0.5, uranus: 0.5 };
+
 export function planetBody(type, R, { dim = 0, glow = 0 } = {}) {
   const r = R.toFixed(2);
+  const rim = RIM[type] ? `<circle r="${(R * 0.965).toFixed(2)}" fill="none" stroke="url(#pn-rim-${RIM[type]})" stroke-width="${(R * 0.09).toFixed(2)}"${type === 'mars' ? ' opacity="0.5"' : ''}/>` : '';
+  const spec = SPEC[type] ? `<ellipse cx="${(R * 0.42).toFixed(2)}" cy="${(-R * 0.16).toFixed(2)}" rx="${(R * 0.34).toFixed(2)}" ry="${(R * 0.24).toFixed(2)}" fill="url(#pn-spec)" opacity="${SPEC[type]}"/>` : '';
   return `${glow > 0 ? `<circle class="glow" r="${(R * 1.6).toFixed(2)}" fill="url(#pn-glow-${type})" opacity="${glow}"/>` : ''}
     <g transform="scale(${r})"><use href="#pn-${type}"/></g>
-    <g class="shade"><circle r="${r}" fill="url(#pn-shade)"/></g>
+    <circle r="${r}" fill="url(#pn-limb)"/>
+    <g class="shade"><circle r="${r}" fill="url(#pn-shade)"/>${spec}${rim}</g>
     ${dim > 0 ? `<circle r="${r}" fill="#05070F" opacity="${dim.toFixed(2)}"/>` : ''}`;
 }
 
