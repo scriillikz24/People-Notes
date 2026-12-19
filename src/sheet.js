@@ -182,7 +182,8 @@ export function setModal(modal, { force = false } = {}) {
     if (cur && S.modalKey === modal.key) { cur.innerHTML = modal.html; return; }
     if (cur) cur.remove();
     const el = document.createElement('div');
-    el.className = 'modal paper';
+    el.className = 'modal paper' + (modal.cls ? ' ' + modal.cls : '');
+    if (modal.fixed) el.dataset.fixed = '1';     // only its own button closes it
     el.dataset.parent = modal.parent;
     el.innerHTML = modal.html;
     S.host.appendChild(el);
@@ -243,7 +244,7 @@ export function initSheet(h) {
 
     const modal = tgt.closest('.modal');
     if (modal) {
-      if (window.scrollY > 2 || modal !== S.modal) return;
+      if (window.scrollY > 2 || modal !== S.modal || modal.dataset.fixed) return;
       modal._stop?.();
       g = { ...base, kind: 'modal', el: modal, start: currentY(modal) };
       return;

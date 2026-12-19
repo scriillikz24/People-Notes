@@ -12,7 +12,7 @@ import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.1.0';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null };
 
@@ -492,6 +492,28 @@ function personCard(state, id) {
     </form>` };
 }
 
+// The welcome sheet, shown the first time the app opens (and from Settings),
+// the way Apple's own apps introduce themselves.
+const INTRO_ICONS = {
+  orbit: '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12.5" fill="none" stroke="currentColor" stroke-width="2" opacity="0.4"/><circle cx="16" cy="16" r="4.6" fill="currentColor"/><circle cx="24.8" cy="7.2" r="3.4" fill="currentColor"/></svg>',
+  page: '<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6H9a3 3 0 0 0-3 3v14a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-6"/><path d="M23.5 4.5a2.6 2.6 0 0 1 3.7 3.7L16.5 18.9 11.6 20.2l1.3-4.9z" fill="currentColor" stroke-width="1.6"/></svg>',
+  ask: '<svg viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><path d="M13 4l2.3 7.2L22.5 13.5l-7.2 2.3L13 23l-2.3-7.2L3.5 13.5l7.2-2.3z"/><path d="M24 18.5l1.2 3.6 3.6 1.2-3.6 1.2L24 28.1l-1.2-3.6-3.6-1.2 3.6-1.2z" opacity="0.6"/></svg>',
+  know: '<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4a8.5 8.5 0 0 0-5 15.4c.8.6 1.3 1.6 1.3 2.6v1h7.4v-1c0-1 .5-2 1.3-2.6A8.5 8.5 0 0 0 16 4z" fill="currentColor" fill-opacity="0.18"/><path d="M12.6 27h6.8"/></svg>',
+  lock: '<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="6.5" y="14" width="19" height="14" rx="3.5" fill="currentColor"/><path d="M10.5 14v-3.5a5.5 5.5 0 0 1 11 0V14" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>'
+};
+
+function introCard(parent) {
+  const items = [['orbit', 1], ['page', 2], ['ask', 3], ['know', 4], ['lock', 5]];
+  return { parent, cls: 'intro-modal', fixed: true, html: `<div class="intro">
+      <h1 class="intro-title">${esc(t('introTitle'))}</h1>
+      <ul class="intro-list">${items.map(([ic, n]) => `<li>
+        <span class="intro-ic">${INTRO_ICONS[ic]}</span>
+        <div><h2>${esc(t(`intro${n}T`))}</h2><p>${esc(t(`intro${n}B`))}</p></div>
+      </li>`).join('')}</ul>
+      <div class="intro-foot"><button class="btn intro-go" type="button" data-action="intro-done">${esc(t('continue'))}</button></div>
+    </div>` };
+}
+
 // Settings: grouped lists, the iPhone Settings way.
 function settingsCard(state) {
   const n = store.daysSinceBackup();
@@ -509,6 +531,7 @@ function settingsCard(state) {
       <label class="cell tint file-cell">${esc(t('restoreBackup'))}<input type="file" accept="application/json,.json" data-action="import"></label>
     </div>
     <p class="group-foot">${esc(t('backupBody'))} ${esc(t('restoreNote'))}</p>
+    <div class="group"><a class="cell tint" href="#/welcome">${esc(t('introRow'))}</a></div>
     <h2 class="group-h">${esc(t('appearance'))}</h2>
     <div class="theme-seg">${seg('theme', [['auto', t('themeAuto')], ['light', t('themeLight')], ['dark', t('themeDark')]], store.meta().theme || 'auto', t('appearance'))}</div>
     <h2 class="group-h">${esc(t('language'))}</h2>
@@ -536,6 +559,7 @@ function parseRoute() {
   if (!parts.length) return { person: null, card: null };
   if (parts.length === 1 && parts[0] === 'add') return { person: null, card: 'add' };
   if (parts.length === 1 && parts[0] === 'backup') return { person: null, card: 'settings' };
+  if (parts.length === 1 && parts[0] === 'welcome') return { person: null, card: 'welcome' };
   if (parts[0] !== 'p' || !parts[1]) return null;
   const person = parts[1];
   if (parts.length === 2) return { person, card: null };
@@ -548,6 +572,7 @@ function cardFor(state, r) {
   switch (r.card) {
     case 'add': return personCard(state, null);
     case 'settings': return settingsCard(state);
+    case 'welcome': return introCard('#/backup');
     case 'talk': case 'note': return writeCard(state, r.person, r.card);
     case 'edit': return personCard(state, r.person);
     case 'ask': return askCard(state, r.person);
@@ -562,7 +587,9 @@ function render({ force = false } = {}) {
   try {
     const state = store.load();
     if (r.person && !state.people.some(p => p.id === r.person)) { location.hash = '#/'; return; }
-    const card = r.card ? cardFor(state, r) : null;
+    let card = r.card ? cardFor(state, r) : null;
+    // First time the app opens: the welcome sheet, over the orbit.
+    if (!card && !store.meta().introSeen) card = { ...introCard(location.hash || '#/'), key: 'intro' };
     if (r.card && !card) { location.hash = r.person ? '#/p/' + r.person : '#/'; return; }
     const rows = core.board(state, today());
     const peek = peekPane(state, rows);
@@ -723,6 +750,9 @@ app.addEventListener('click', guarded(async e => {
     if (!confirm(t('confirmDelEntry'))) return;
     store.commit(s => core.removeEntry(s, id));
     render();
+  } else if (action === 'intro-done') {
+    store.setMeta({ introSeen: true });
+    if (location.hash === '#/welcome') go('#/backup'); else render();
   } else if (action === 'drop-ask') {
     store.commit(s => core.dropAsk(s, id));
     ui.toast = t('toastDropped');

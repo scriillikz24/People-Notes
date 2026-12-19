@@ -43,6 +43,12 @@ neighbour on the same orbit along. A tap still opens the page. The motion pauses
 open or the app is in the background, and stops with Reduce Motion
 (`src/planets.js` draws, `src/sky.js` moves).
 
+## Welcome
+
+The first time the app opens, a welcome sheet introduces it the way Apple's
+own apps do: five features with icons and a Continue button. It shows once;
+Settings → How it works shows it again.
+
 ## Look
 
 Apple-style throughout: glossy planets in the spirit of Apple's emoji
