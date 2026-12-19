@@ -1,0 +1,313 @@
+// People Notes — the sheet. The drawer on the orbit and a person's page are
+// one card, like the sheet in Apple Maps: it rests low (the drawer) or high
+// (the page). Its position drives everything else at once: the orbit behind
+// it shrinks back and dims, and the drawer's words fade into the page's.
+// Moves follow the finger, then a spring takes over with the finger's speed.
+//
+// Forms (a talk, a note, settings…) open as modal cards over everything.
+// They stay in the normal page flow, so the iPhone keyboard behaves.
+
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const FLICK = 700;   // px/s: faster than this, the direction decides
+
+const S = {
+  stage: null, base: null, scrim: null, card: null, peek: null, full: null, host: null,
+  y: 0, yFull: 0, yPeek: 0, mode: 'peek', mounted: false,
+  stop: null,            // stops the running spring
+  peekId: null, fullId: null, fullHtml: '', baseHtml: '', peekHtml: '',
+  modal: null, modalKey: null
+};
+let hooks = { navigate: () => {}, fullFor: () => '' };
+
+// ---------- spring ----------
+
+// A critically-damped-ish spring, like iOS sheets: no bounce, carries the
+// finger's speed (v0 in px/s).
+function spring(from, to, v0, onFrame, onDone) {
+  if (reduced()) { onFrame(to); onDone(); return () => {}; }
+  const response = 0.42, damping = 0.92;
+  const k = (2 * Math.PI / response) ** 2, c = 4 * Math.PI * damping / response;
+  let x = from - to, v = v0, last = performance.now(), raf = 0, live = true;
+  const step = now => {
+    if (!live) return;
+    const dt = Math.min(0.064, (now - last) / 1000); last = now;
+    const n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n;
+    for (let i = 0; i < n; i++) { v += (-k * x - c * v) * h; x += v * h; }
+    if (Math.abs(x) < 0.5 && Math.abs(v) < 20) { onFrame(to); live = false; onDone(); return; }
+    onFrame(to + x);
+    raf = requestAnimationFrame(step);
+  };
+  raf = requestAnimationFrame(step);
+  return () => { live = false; cancelAnimationFrame(raf); };
+}
+
+// Past the ends the card still moves, but less and less (like iOS).
+const band = (d, dim = 500) => (1 - 1 / (d * 0.55 / dim + 1)) * dim;
+function rubber(y) {
+  if (y < S.yFull) return S.yFull - band(S.yFull - y, 60);    // open: barely gives
+  if (y > S.yPeek) return S.yPeek + band(y - S.yPeek, 140);
+  return y;
+}
+
+// ---------- the stage ----------
+
+function ensureStage(app) {
+  if (S.mounted && app.contains(S.stage)) return false;
+  app.innerHTML = `<div class="stage">
+      <main class="sky home base"></main>
+      <div class="scrim"></div>
+      <section class="card paper">
+        <button class="grabber" type="button" data-grabber></button>
+        <div class="pane peek"></div>
+        <div class="pane full" tabindex="-1"></div>
+      </section>
+    </div>
+    <div class="modal-host"></div>`;
+  Object.assign(S, {
+    stage: app.querySelector('.stage'), base: app.querySelector('.base'), scrim: app.querySelector('.scrim'),
+    card: app.querySelector('.card'), peek: app.querySelector('.peek'), full: app.querySelector('.full'),
+    host: app.querySelector('.modal-host'), mounted: true, fullHtml: '', baseHtml: '', peekHtml: '',
+    modal: null, modalKey: null, fullId: null
+  });
+  return true;
+}
+
+export function destroy() { S.stop?.(); S.stop = null; S.mounted = false; }
+
+function measure() {
+  S.yFull = parseFloat(getComputedStyle(S.card).top) || 0;
+  const ph = S.peek.offsetHeight;
+  S.yPeek = Math.max(S.yFull + 120, window.innerHeight - ph);
+  S.stage.style.setProperty('--peek-h', `${ph}px`);
+}
+
+const target = mode => (mode === 'full' ? S.yFull : S.yPeek);
+
+// Everything follows the card's position.
+function apply(y) {
+  S.y = y;
+  S.card.style.transform = `translate3d(0, ${(y - S.yFull).toFixed(2)}px, 0)`;
+  const span = Math.max(1, S.yPeek - S.yFull);
+  const p = clamp((S.yPeek - y) / span);            // 0 resting low, 1 open
+  S.base.style.transform = `translate3d(0, ${(p * 8).toFixed(2)}px, 0) scale(${(1 - 0.07 * p).toFixed(4)})`;
+  S.base.style.borderRadius = `${(p * 14).toFixed(1)}px`;
+  S.scrim.style.opacity = (p * 0.45).toFixed(3);
+  // One after the other, so the two never show at once.
+  S.peek.style.opacity = clamp(1 - p / 0.2).toFixed(3);
+  S.full.style.opacity = clamp((p - 0.2) / 0.38).toFixed(3);
+}
+
+function settleFlags() {
+  const open = S.mode === 'full';
+  S.base.inert = open; S.peek.inert = open; S.full.inert = !open;
+  S.peek.setAttribute('aria-hidden', String(open));
+  S.full.setAttribute('aria-hidden', String(!open));
+  S.card.classList.toggle('open', open);
+  S.card.querySelector('.grabber')?.setAttribute('aria-label', open ? (S.labels?.close || 'Close') : (S.labels?.open || 'Open'));
+}
+
+function moveTo(mode, v0 = 0) {
+  S.stop?.();
+  S.mode = mode;
+  if (mode === 'full') { S.full.inert = false; S.peek.inert = true; }
+  const to = target(mode);
+  S.stop = spring(S.y, to, v0, apply, () => { S.stop = null; settleFlags(); });
+}
+
+// Called by the app on every render of the orbit or a person's page.
+// parts: { base, peek, peekId, full, fullId, mode, labels }
+export function update(app, parts) {
+  const fresh = ensureStage(app);
+  S.labels = parts.labels;
+  if (parts.base !== S.baseHtml) { S.base.innerHTML = parts.base; S.baseHtml = parts.base; }
+  if (parts.peek !== S.peekHtml) { S.peek.innerHTML = parts.peek; S.peekHtml = parts.peek; }
+  S.peekId = parts.peekId || null;
+  if (parts.full != null && (parts.full !== S.fullHtml || parts.fullId !== S.fullId)) {
+    const sameId = parts.fullId === S.fullId;
+    const top = S.full.scrollTop;
+    S.full.innerHTML = parts.full; S.fullHtml = parts.full; S.fullId = parts.fullId;
+    S.full.scrollTop = sameId ? top : 0;
+  }
+  const wasMode = S.mode;
+  measure();
+  if (fresh) {
+    S.mode = parts.mode;
+    apply(target(parts.mode));
+    settleFlags();
+  } else if (parts.mode !== wasMode || (!S.stop && Math.abs(S.y - target(parts.mode)) > 1)) {
+    moveTo(parts.mode);
+  }
+}
+
+// ---------- modal cards ----------
+
+// modal: { key, parent, html } or null. Same key = same screen: left alone,
+// so typing is never lost, unless force is set.
+export function setModal(modal, { force = false } = {}) {
+  if (!S.mounted) return;
+  const cur = S.modal;
+  if (modal) {
+    if (cur && S.modalKey === modal.key && !force) return;
+    if (cur && S.modalKey === modal.key) { cur.innerHTML = modal.html; return; }
+    if (cur) cur.remove();
+    const el = document.createElement('div');
+    el.className = 'modal paper';
+    el.dataset.parent = modal.parent;
+    el.innerHTML = modal.html;
+    S.host.appendChild(el);
+    S.modal = el; S.modalKey = modal.key;
+    S.stage.classList.add('covered');
+    S.stage.inert = true;
+    window.scrollTo(0, 0);
+    if (!cur && !reduced()) {
+      const H = window.innerHeight;
+      slide(el, H, 0, 0);
+    }
+    el.querySelector('[autofocus]')?.focus({ preventScroll: true });
+  } else if (cur) {
+    S.modal = null; S.modalKey = null;
+    S.stage.classList.remove('covered');
+    S.stage.inert = false;
+    if (cur.dataset.gone) return;           // already sliding away; it removes itself
+    if (reduced()) { cur.remove(); return; }
+    const from = currentY(cur);
+    slide(cur, from, window.innerHeight + 40, 0, () => cur.remove());
+  }
+}
+
+function currentY(el) {
+  const m = /translate3d\(0px?, (-?[\d.]+)px/.exec(el.style.transform || '');
+  return m ? parseFloat(m[1]) : 0;
+}
+
+function slide(el, from, to, v0, done) {
+  el._stop?.();
+  el._stop = spring(from, to, v0, y => { el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`; },
+    () => { if (to === 0) el.style.transform = ''; el._stop = null; done?.(); });
+}
+
+// ---------- gestures ----------
+
+let g = null;
+let swallowClickUntil = 0;
+
+function velocity(samples) {
+  const now = samples[samples.length - 1];
+  let i = samples.length - 1;
+  while (i > 0 && now.t - samples[i - 1].t < 90) i--;
+  const a = samples[i];
+  return now.t > a.t ? (now.y - a.y) / (now.t - a.t) * 1000 : 0;   // px/s
+}
+
+export function initSheet(h) {
+  hooks = { ...hooks, ...h };
+
+  document.addEventListener('touchstart', e => {
+    g = null;
+    if (e.touches.length !== 1 || !S.mounted) return;
+    const tgt = e.target;
+    if (tgt.closest('input, textarea, select, [contenteditable]')) return;
+    const p = e.touches[0];
+    const base = { x: p.clientX, y: p.clientY, active: false, samples: [{ t: performance.now(), y: p.clientY }] };
+
+    const modal = tgt.closest('.modal');
+    if (modal) {
+      if (window.scrollY > 2 || modal !== S.modal) return;
+      modal._stop?.();
+      g = { ...base, kind: 'modal', el: modal, start: currentY(modal) };
+      return;
+    }
+    if (!tgt.closest('.card') || S.modal) return;
+    const onGrabber = !!tgt.closest('.grabber');
+    if (S.mode === 'full' && !onGrabber && !S.stop && S.full.scrollTop > 0) return;
+    // A moving card can be caught mid-flight.
+    S.stop?.(); S.stop = null;
+    g = { ...base, kind: 'card', start: S.y, from: S.mode, onGrabber };
+  }, { passive: true });
+
+  document.addEventListener('touchmove', e => {
+    if (!g) return;
+    const p = e.touches[0];
+    const dx = p.clientX - g.x, dy = p.clientY - g.y;
+    if (!g.active) {
+      let ours;
+      if (g.kind === 'modal') ours = dy > 0;
+      else if (g.from === 'peek' || g.onGrabber) ours = true;
+      else ours = dy > 0 || S.y > S.yFull + 1;    // open page: only a pull down
+      if (Math.abs(dx) > Math.abs(dy) + 2 || (dy !== 0 && !ours)) {
+        if (g.kind === 'card' && S.y !== target(S.mode)) moveTo(S.mode);   // caught mid-flight, let go
+        g = null; return;
+      }
+      if (e.cancelable) e.preventDefault();      // no rubber band from Safari
+      if (Math.abs(dy) < 5) return;
+      g.active = true;
+      if (g.kind === 'card' && g.from === 'peek' && S.peekId && S.fullId !== S.peekId) {
+        const html = hooks.fullFor(S.peekId);
+        S.full.innerHTML = html; S.fullHtml = html; S.fullId = S.peekId; S.full.scrollTop = 0;
+      }
+      if (g.kind === 'card') S.full.inert = false;
+    }
+    if (e.cancelable) e.preventDefault();
+    g.samples.push({ t: performance.now(), y: p.clientY });
+    if (g.samples.length > 8) g.samples.shift();
+    if (g.kind === 'modal') {
+      const y = Math.max(0, dy) || -band(Math.max(0, -dy)) * 0.2;
+      g.el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
+      g.cur = y;
+    } else {
+      let y = g.start + dy;
+      if (!S.peekId && y < S.yPeek) y = S.yPeek - band(S.yPeek - y) * 0.25;  // empty orbit: nothing to open
+      apply(rubber(y));
+    }
+  }, { passive: false });
+
+  const end = cancelled => {
+    if (!g) return;
+    const s = g; g = null;
+    if (!s.active) {
+      if (s.kind === 'card' && Math.abs(S.y - target(S.mode)) > 1) moveTo(S.mode);
+      return;
+    }
+    swallowClickUntil = Date.now() + 400;
+    const v = cancelled ? 0 : velocity(s.samples);
+    if (s.kind === 'modal') {
+      const proj = (s.cur || 0) + v * 0.2;
+      if (proj > 160 || v > 1100) {
+        const el = s.el;
+        el.dataset.gone = '1';
+        slide(el, s.cur || 0, window.innerHeight + 40, v, () => el.remove());
+        hooks.navigate(el.dataset.parent);
+      } else slide(s.el, s.cur || 0, 0, v);
+      return;
+    }
+    // A clear flick always goes its way; otherwise, where would the card
+    // come to rest if it kept gliding? Go to the nearer end, like iOS.
+    let mode;
+    if (v < -FLICK) mode = 'full';
+    else if (v > FLICK) mode = 'peek';
+    else mode = S.y + v * 0.3 < (S.yFull + S.yPeek) / 2 ? 'full' : 'peek';
+    if (mode === 'full' && !S.fullId) mode = 'peek';
+    const changed = mode !== S.mode;
+    moveTo(mode, v);
+    if (changed) hooks.navigate(mode === 'full' ? '#/p/' + S.fullId : '#/');
+  };
+  document.addEventListener('touchend', () => end(false));
+  document.addEventListener('touchcancel', () => end(true));
+
+  document.addEventListener('click', e => {
+    if (Date.now() < swallowClickUntil) { e.preventDefault(); e.stopPropagation(); return; }
+    // The grabber is a button too: tap to open or close.
+    if (e.target.closest('[data-grabber]') && S.mounted) {
+      e.preventDefault();
+      if (S.mode === 'full') hooks.navigate('#/');
+      else if (S.peekId) hooks.navigate('#/p/' + S.peekId);
+    }
+  }, true);
+
+  window.addEventListener('resize', () => {
+    if (!S.mounted || g) return;
+    measure();
+    if (!S.stop) apply(target(S.mode));
+  });
+}

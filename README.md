@@ -28,9 +28,14 @@ The data lives in the phone's storage for this app.
 
 ## Gestures
 
-On the orbit, drag the notebook drawer up to open that person's page. On a
-person's page, drag down from the top to go back to the orbit. The buttons
-do the same, so nothing depends on the gestures (`src/swipe.js`).
+The drawer on the orbit and a person's page are one card, like the sheet in
+Apple Maps. Drag it up to open the page, drag the page down from the top to
+close it; it follows your finger, a quick flick is enough, and you can catch
+it mid-way. The orbit shrinks back and dims behind the open page. Forms
+(a talk, a note, settings) open as cards from the bottom with Cancel and
+Save at the top; drag one down to dismiss it. Tapping still works for all of
+it: the drawer's button, a dot on the orbit, the chevron, or the grabber
+(`src/sheet.js`).
 
 ## Follow-ups and Things I know
 
@@ -74,7 +79,7 @@ running. Your notes are kept.
 |---|---|
 | `src/core.js` | People, talks, notes, asks and follow-ups, facts, the warmth status, birthdays, backup. Pure functions, no browser needed. |
 | `src/i18n.js` | Every word the app shows, in English and Russian; plurals, dates, durations. |
-| `src/swipe.js` | Swipe up on the drawer to open a page, swipe down on a page to close it. |
+| `src/sheet.js` | The card: drawer and page are one spring-driven sheet; forms open as cards over it. |
 | `src/orbit.js` | Turns "days since you talked ÷ their rhythm" into a place on the orbit; keeps dots and names apart. |
 | `src/store.js` | Saves to `localStorage` (`peopleNotes.v2`); re-reads before every write so two tabs never overwrite each other. If the saved data can't be read, it writes nothing and the app shows a screen to save the raw data instead. |
 | `src/app.js` | The screens: orbit home, person page, write a page, add/edit, backup. |

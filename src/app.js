@@ -1,14 +1,15 @@
 // People Notes — the screens. Orbit is the map, the notebook is the memory.
-// Hash routes: #/  #/add  #/p/<id>  #/p/<id>/talk  #/p/<id>/note  #/p/<id>/edit
-//   #/p/<id>/ask  #/p/<id>/fact  #/p/<id>/fact/<factId>  #/backup
+// Hash routes: #/ (orbit, card low)  #/p/<id> (card open on their page)
+// Cards over them: #/add  #/backup  #/p/<id>/talk|note|edit|ask
+//   #/p/<id>/fact[/<factId>]
 import * as core from './core.js';
 import * as store from './store.js';
-import { initSwipe, afterRender } from './swipe.js';
+import * as sheet from './sheet.js';
 import { SIZE, C, YOU_R, DOT_R, RINGS, layout, placeLabels, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '1.3.1';
+const APP_VERSION = '1.4.0';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null };
 
@@ -37,6 +38,8 @@ const icon = {
   pen: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
   cal: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>',
   save: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>',
+  gear: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  down: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
   check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>',
   x: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   spark: '<svg class="spark-ico" width="13" height="13" viewBox="-6 -6 12 12" aria-hidden="true"><path d="M0 -6 L1.6 -1.6 L6 0 L1.6 1.6 L0 6 L-1.6 1.6 L-6 0 L-1.6 -1.6 Z" fill="currentColor"/></svg>'
@@ -71,12 +74,6 @@ function initialsMap(people) {
 }
 
 const shortName = n => { const f = n.split(' ')[0]; return f.length > 11 ? f.slice(0, 10) + '…' : f; };
-
-function personOr404(state, id) {
-  const p = state.people.find(x => x.id === id);
-  if (!p) { location.hash = '#/'; return null; }
-  return p;
-}
 
 function lastWords(state, id) {
   return core.entriesFor(state, id).find(e => e.text) || null;
@@ -120,14 +117,14 @@ function orbitSvg(state, rows, sparks = new Set()) {
     <circle cx="${C}" cy="${C}" r="${RINGS.ok}" class="ring"/>
     <circle cx="${C}" cy="${C}" r="${RINGS.due}" class="ring drift"/>
     ${trail}
-    <circle cx="${C}" cy="${C}" r="${YOU_R}" fill="#E8ECF7"/>
+    <circle cx="${C}" cy="${C}" r="${YOU_R}" class="you-sun"/>
     <text x="${C}" y="${C + 4}" text-anchor="middle" class="you">${esc(t('you'))}</text>
     ${dots}
   </svg>`;
 }
 
 // The line version of the orbit, for the top of a person's page.
-function stripSvg(status, { width = 342, after = false } = {}) {
+function stripSvg(status, { width = 342, after = false, paper = false } = {}) {
   const x0 = 14, x1 = width - 20;
   const xr = r => x0 + (r - (YOU_R + DOT_R + 4)) / (RINGS.max - (YOU_R + DOT_R + 4)) * (x1 - x0 - 24) + 24;
   const ticks = [[t('ringClose'), RINGS.close], [t('ringOk'), RINGS.ok], [t('ringDue'), RINGS.due]];
@@ -144,16 +141,16 @@ function stripSvg(status, { width = 342, after = false } = {}) {
   if (after) {
     person = `<circle cx="${nowX.toFixed(1)}" cy="20" r="10" fill="none" stroke="#F59E5B" stroke-width="1.5" stroke-dasharray="2 3"/>
       <path d="M${(nowX - 12).toFixed(1)} 12 Q ${((nowX + newX) / 2).toFixed(1)} -6 ${(newX + 12).toFixed(1)} 13" fill="none" stroke="#F59E5B" stroke-width="1.5" stroke-dasharray="2 5" stroke-linecap="round"/>
-      <circle cx="${newX.toFixed(1)}" cy="20" r="10" fill="#F59E5B"/>`;
+      <circle cx="${newX.toFixed(1)}" cy="20" r="10" class="me-dot far"/>`;
   } else {
-    person = `<circle cx="${nowX.toFixed(1)}" cy="20" r="11" fill="${far ? '#F59E5B' : '#C9D6F2'}"/>
+    person = `<circle cx="${nowX.toFixed(1)}" cy="20" r="11" class="me-dot${far ? ' far' : ''}"/>
       <text x="${labelX.toFixed(1)}" y="50" text-anchor="middle" class="strip-label${far ? ' hot' : ''}">${esc(label)}</text>`;
   }
-  return `<svg class="strip" viewBox="0 0 ${width} 58" role="img" aria-label="${esc(after ? t('stripAfterAria') : t('stripAria', { label }))}">
+  return `<svg class="strip${paper ? ' on-paper' : ''}" viewBox="0 0 ${width} 58" role="img" aria-label="${esc(after ? t('stripAfterAria') : t('stripAria', { label }))}">
     <line x1="${x0}" y1="20" x2="${dueX.toFixed(1)}" y2="20" class="track"/>
     <line x1="${dueX.toFixed(1)}" y1="20" x2="${end.toFixed(1)}" y2="20" class="track drift"/>
     ${tickSvg}
-    <circle cx="${x0}" cy="20" r="9" fill="#E8ECF7"/>
+    <circle cx="${x0}" cy="20" r="9" class="you-dot"/>
     ${after || labelX < 64 ? '' : `<text x="${x0}" y="50" text-anchor="middle" class="strip-label">${esc(t('you'))}</text>`}
     ${person}
   </svg>`;
@@ -176,14 +173,35 @@ function headline(rows, fus) {
   return esc(t('allClose'));
 }
 
-function drawer(state, rows) {
+function toastHtml(cls = '') {
+  return ui.toast ? `<p class="toast${cls}" role="status">${icon.check}<span>${esc(ui.toast)}</span></p>` : '';
+}
+
+// The orbit: what sits behind the card.
+function baseView(state, rows) {
+  const snoozed = new Set(rows.filter(r => r.status.snoozed).map(r => r.person.id));
+  const fus = core.followUps(state, today()).filter(f => !snoozed.has(f.person.id));
+  const n = store.daysSinceBackup();
+  const nudge = rows.length >= 3 && (n === null || n >= 14)
+    ? `<a class="nudge" href="#/backup">${icon.save}<span>${esc(n === null ? t('backupNudge') : t('lastBackupAgo', { n }))}</span></a>` : '';
+  return `<header class="bar">
+      <span class="kicker">${esc(t('kicker'))}</span>
+      <span class="bar-actions">
+        <a class="icon-btn" href="#/backup" aria-label="${esc(t('settings'))}">${icon.gear}</a>
+        <a class="icon-btn" href="#/add" aria-label="${esc(t('addAria'))}">${icon.plus}</a>
+      </span>
+    </header>
+    <h1 class="title">${headline(rows, fus)}</h1>
+    ${toastHtml()}${nudge}
+    <div class="orbit-wrap">${orbitSvg(state, rows, new Set(fus.map(f => f.person.id)))}</div>`;
+}
+
+// The card resting low: today's person (or how to start).
+function peekPane(state, rows) {
   if (!rows.length) {
-    return `<section class="drawer paper" aria-label="${esc(t('notebook'))}">
-      <div class="handle"></div>
-      <p class="hand big">${esc(t('emptyBig'))}</p>
+    return { id: null, html: `<p class="hand big">${esc(t('emptyBig'))}</p>
       <p class="small">${esc(t('emptySmall'))}</p>
-      <a class="btn ink" href="#/add">${esc(t('addPerson'))}</a>
-    </section>`;
+      <a class="btn ink" href="#/add">${esc(t('addPerson'))}</a>` };
   }
   const td = today();
   let pick = core.pickToday(state, td);
@@ -209,45 +227,12 @@ function drawer(state, rows) {
   const later = status.ratio >= 1 || followUp ? `<button class="btn ghost" data-action="later" data-id="${esc(person.id)}">${esc(t('later'))}</button>` : '';
   const bdays = core.upcomingBirthdays(state, td, 14);
   const bday = bdays.length ? `<p class="small">${icon.cal} ${esc(t('bday', { name: bdays[0].person.name, n: bdays[0].inDays }))}</p>` : '';
-  return `<section class="drawer paper" aria-label="${esc(t('notebook'))}" data-swipe="open" data-id="${esc(person.id)}">
-    <div class="handle"></div>
-    <div class="drawer-head"><span class="hand name">${esc(person.name)}</span><span class="meta">${meta}</span></div>
+  return { id: person.id, html: `<div class="drawer-head"><span class="hand name">${esc(person.name)}</span><span class="meta">${meta}</span></div>
     ${note}
     ${last ? `<p class="hand line">${esc(last.text)}</p>` : ''}
     ${ask}
     ${bday}
-    <div class="row">${later}<a class="btn ink grow" href="#/p/${esc(person.id)}">${esc(t('openPage', { name: person.name.split(' ')[0] }))} ${icon.next}</a></div>
-  </section>`;
-}
-
-function homeView() {
-  const state = store.load();
-  const rows = core.board(state, today());
-  const snoozed = new Set(rows.filter(r => r.status.snoozed).map(r => r.person.id));
-  const fus = core.followUps(state, today()).filter(f => !snoozed.has(f.person.id));
-  const n = store.daysSinceBackup();
-  const nudge = rows.length >= 3 && (n === null || n >= 14)
-    ? `<a class="nudge" href="#/backup">${icon.save}<span>${esc(n === null ? t('backupNudge') : t('lastBackupAgo', { n }))}</span></a>` : '';
-  const toast = ui.toast ? `<p class="toast" role="status">${icon.check}<span>${esc(ui.toast)}</span></p>` : '';
-  const html = `<main class="sky home">
-    <header class="bar">
-      <span class="kicker">${esc(t('kicker'))}</span>
-      <span class="bar-actions">
-        <a class="icon-btn" href="#/backup" aria-label="${esc(t('backupAria'))}">${icon.save}</a>
-        <a class="icon-btn" href="#/add" aria-label="${esc(t('addAria'))}">${icon.plus}</a>
-      </span>
-    </header>
-    <h1 class="title">${headline(rows, fus)}</h1>
-    ${toast}${nudge}
-    ${orbitSvg(state, rows, new Set(fus.map(f => f.person.id)))}
-    ${drawer(state, rows)}
-  </main>`;
-  ui.toast = null; ui.move = null;
-  return html;
-}
-
-function toastHtml() {
-  return ui.toast ? `<p class="toast" role="status">${icon.check}<span>${esc(ui.toast)}</span></p>` : '';
+    <div class="row">${later}<a class="btn ink grow" href="#/p/${esc(person.id)}">${esc(t('openPage', { name: person.name.split(' ')[0] }))}</a></div>` };
 }
 
 // The "Next time, ask" sticky on a person's page.
@@ -293,9 +278,9 @@ function knownCard(state, person) {
   </section>`;
 }
 
-function personView(id) {
-  const state = store.load();
-  const person = personOr404(state, id);
+// The card open: a person's page.
+function personPane(state, id) {
+  const person = state.people.find(p => p.id === id);
   if (!person) return '';
   const status = core.statusOf(state, person, today());
   const entries = core.entriesFor(state, id);
@@ -305,32 +290,44 @@ function personView(id) {
       <p class="hand">${e.text ? esc(e.text) : `<span class="faint">${esc(t('nothingWritten'))}</span>`}</p>
     </li>`).join('') : `<li class="hand faint">${esc(t('noPages'))}</li>`;
   const facts = person.birthday ? `<p class="fact">${icon.cal} ${esc(t('birthday', { date: birthdayText(person.birthday) }))}</p>` : '';
-  const toast = toastHtml();
-  ui.toast = null;
-  return `<main class="person" data-swipe="close">
-    <div class="sky strip-wrap">
-      <a class="back light" href="#/">${icon.back}${esc(t('backOrbit'))}</a>
-      ${stripSvg(status)}
+  return `<div class="page-head">
+      <h1 class="hand name">${esc(person.name)}</h1>
+      <a class="circle-btn" href="#/p/${esc(id)}/edit" aria-label="${esc(t('editAria', { name: person.name }))}">${icon.pen}</a>
+      <a class="circle-btn" href="#/" aria-label="${esc(t('closeAria'))}">${icon.down}</a>
     </div>
-    <section class="paper sheet">
-      <div class="handle"></div>
-      <div class="sheet-head">
-        <h1 class="hand name">${esc(person.name)}</h1>
-        <div class="meta right">${esc(t('group_' + person.group))}<br>${esc(t('talkRhythm', { rhythm: formatRhythm(person.cadenceDays) }))}</div>
-        <a class="icon-btn dark" href="#/p/${esc(id)}/edit" aria-label="${esc(t('editAria', { name: person.name }))}">${icon.pen}</a>
+    <p class="page-meta">${esc(t('group_' + person.group))} · ${esc(t('talkRhythm', { rhythm: formatRhythm(person.cadenceDays) }))}</p>
+    ${stripSvg(status, { paper: true })}
+    ${toastHtml(' light')}
+    ${asksSticky(state, person)}
+    ${knownCard(state, person)}
+    <h2 class="label pages-h">${esc(t('pagesH'))}</h2>
+    <ol class="entries">${list}</ol>
+    ${facts}
+    <div class="actions">
+      <a class="btn outline" href="#/p/${esc(id)}/note">${esc(t('justNote'))}</a>
+      <a class="btn ink" href="#/p/${esc(id)}/talk">${esc(t('weTalked'))}</a>
+    </div>`;
+}
+
+// ---------- cards over everything (forms and settings) ----------
+
+// The top of a card: grabber, Cancel on the left, the main action on the right.
+function cardBar({ parent, title = '', right = '' }) {
+  return `<div class="modal-bar">
+      <div class="navbar">
+        <a class="nav-btn" href="${esc(parent)}">${esc(t('cancel'))}</a>
+        <span class="nav-title">${esc(title)}</span>
+        ${right || '<span></span>'}
       </div>
-      ${toast ? toast.replace('class="toast"', 'class="toast light"') : ''}
-      ${asksSticky(state, person)}
-      ${knownCard(state, person)}
-      <h2 class="label pages-h">${esc(t('pagesH'))}</h2>
-      <ol class="entries">${list}</ol>
-      ${facts}
-      <div class="actions">
-        <a class="btn outline" href="#/p/${esc(id)}/note">${esc(t('justNote'))}</a>
-        <a class="btn ink" href="#/p/${esc(id)}/talk">${esc(t('weTalked'))}</a>
-      </div>
-    </section>
-  </main>`;
+    </div>`;
+}
+const saveBtn = (form, label = t('save')) => `<button class="nav-btn strong" type="submit" form="${form}">${esc(label)}</button>`;
+
+// Segmented control, iOS-style; the radios stay real radios.
+function seg(name, opts, cur, legend) {
+  return `<fieldset class="seg">${legend ? `<legend class="sr">${esc(legend)}</legend>` : ''}
+    ${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${esc(v)}"${String(cur) === String(v) ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('')}
+  </fieldset>`;
 }
 
 // Rows for new questions, each with an optional date. "+ another" adds a row.
@@ -353,18 +350,14 @@ function collectNewAsks(f) {
   return texts.map((text, i) => ({ text: String(text).trim(), on: ons[i] || null })).filter(a => a.text);
 }
 
-function writeView(id, kind) {
-  const state = store.load();
-  const person = personOr404(state, id);
-  if (!person) return '';
+function writeCard(state, id, kind) {
+  const person = state.people.find(p => p.id === id);
   const td = today();
   const status = core.statusOf(state, person, td);
   const talk = kind === 'talk';
   const firstRaw = person.name.split(' ')[0];
-  const first = esc(firstRaw);
-  const chips = talk ? `<fieldset class="chips"><legend class="sr">${esc(t('howTalk'))}</legend>
-      ${['call', 'text', 'meet'].map(v => [v, esc(t('chip_' + v))]).map(([v, l], i) => `<label class="chip"><input type="radio" name="channel" value="${v}"${i === 0 ? ' checked' : ''}><span>${l}</span></label>`).join('')}
-    </fieldset>` : '';
+  const parent = '#/p/' + id;
+  const chips = talk ? seg('channel', ['call', 'text', 'meet'].map(v => [v, t('chip_' + v)]), 'call', t('howTalk')) : '';
   const open = talk ? core.openAsks(state, id, td) : [];
   const asked = open.length ? `<fieldset class="field did-ask">
       <legend class="label">${esc(t('didAsk'))}</legend>
@@ -383,12 +376,9 @@ function writeView(id, kind) {
       <p>${esc(t('preview', { name: firstRaw }))}</p>
       ${stripSvg(status, { width: 306, after: true })}
     </div>` : '';
-  return `<main class="paper write">
-    <header class="bar">
-      <a class="back" href="#/p/${esc(id)}">${icon.back}${first}</a>
-      <span class="meta">${esc(todayLong())}</span>
-    </header>
+  return { parent, html: `${cardBar({ parent, title: person.name, right: saveBtn('write') })}
     <h1 class="hand title-hand">${esc(t(talk ? 'titleTalk' : 'titleNote'))}</h1>
+    <p class="card-sub">${esc(todayLong())}</p>
     <form id="write" data-id="${esc(id)}" data-kind="${kind}" novalidate>
       ${chips}
       <label class="field">
@@ -404,36 +394,26 @@ function writeView(id, kind) {
       </label>
       <p class="error" role="alert" hidden></p>
       ${preview}
-      <button class="btn ink big-btn" type="submit">${esc(t('savePage'))}</button>
-    </form>
-  </main>`;
+    </form>` };
 }
 
-function askView(id) {
-  const state = store.load();
-  const person = personOr404(state, id);
-  if (!person) return '';
-  const first = esc(person.name.split(' ')[0]);
-  return `<main class="paper write">
-    <header class="bar"><a class="back" href="#/p/${esc(id)}">${icon.back}${first}</a></header>
+function askCard(state, id) {
+  const person = state.people.find(p => p.id === id);
+  const parent = '#/p/' + id;
+  return { parent, html: `${cardBar({ parent, title: person.name, right: saveBtn('ask') })}
     <h1 class="hand title-hand">${esc(t('nextTimeAsk'))}</h1>
     <form id="ask" data-id="${esc(id)}" novalidate>
       ${newAskFields({ label: t('askLabel', { name: person.name.split(' ')[0] }), autofocus: true })}
       <p class="error" role="alert" hidden></p>
-      <button class="btn ink big-btn" type="submit">${esc(t('save'))}</button>
-    </form>
-  </main>`;
+    </form>` };
 }
 
-function factView(id, factId) {
-  const state = store.load();
-  const person = personOr404(state, id);
-  if (!person) return '';
+function factCard(state, id, factId) {
+  const person = state.people.find(p => p.id === id);
   const fact = factId ? state.facts.find(f => f.id === factId && f.personId === id) : null;
-  if (factId && !fact) { location.hash = '#/p/' + id; return ''; }
-  const first = esc(person.name.split(' ')[0]);
-  return `<main class="paper write">
-    <header class="bar"><a class="back" href="#/p/${esc(id)}">${icon.back}${first}</a></header>
+  if (factId && !fact) return null;
+  const parent = '#/p/' + id;
+  return { parent, html: `${cardBar({ parent, title: person.name, right: saveBtn('fact') })}
     <h1 class="hand title-hand">${esc(t(fact ? 'factTitleEdit' : 'factTitleNew'))}</h1>
     <form id="fact" data-id="${esc(id)}" data-fact="${esc(factId || '')}" novalidate>
       ${fact?.question ? `<p class="small">${esc(t('answerTo'))} <span class="hand q-hand">${esc(fact.question)}</span></p>` : ''}
@@ -443,35 +423,29 @@ function factView(id, factId) {
       </label>
       ${fact ? `<p class="small">${esc(t('factLastKnown', { date: longDate(fact.confirmedOn) }))}</p>` : ''}
       <p class="error" role="alert" hidden></p>
-      <button class="btn ink big-btn" type="submit">${esc(t('save'))}</button>
       ${fact ? `<button class="btn danger" type="button" data-action="del-fact" data-id="${esc(fact.id)}" data-person="${esc(id)}">${esc(t('deleteThis'))}</button>` : ''}
-    </form>
-  </main>`;
+    </form>` };
 }
 
 const RHYTHMS = [7, 14, 21, 30, 60, 90];
 const LAST = ['0', '5', '20', '60', ''];
 
-function formView(id) {
-  const state = store.load();
-  const person = id ? personOr404(state, id) : null;
-  if (id && !person) return '';
+function personCard(state, id) {
+  const person = id ? state.people.find(p => p.id === id) : null;
   const p = person || { name: '', group: 'friends', cadenceDays: 30, birthday: null };
   const [bm, bd] = p.birthday ? p.birthday.split('-').map(Number) : [0, 0];
-  const radios = (name, opts, cur) => opts.map(([v, l]) => `<label class="chip"><input type="radio" name="${name}" value="${v}"${String(cur) === String(v) ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('');
-  const custom = RHYTHMS.includes(p.cadenceDays) ? '' : `<label class="chip"><input type="radio" name="cadence" value="${p.cadenceDays}" checked><span>${esc(t('customDays', { n: p.cadenceDays }))}</span></label>`;
+  const chips = (name, opts, cur) => `<div class="chips">${opts.map(([v, l]) => `<label class="chip"><input type="radio" name="${name}" value="${v}"${String(cur) === String(v) ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('')}</div>`;
+  const custom = RHYTHMS.includes(p.cadenceDays) ? [] : [[p.cadenceDays, t('customDays', { n: p.cadenceDays })]];
   const months = monthNames();
-  return `<main class="paper write">
-    <header class="bar">
-      <a class="back" href="${person ? '#/p/' + esc(id) : '#/'}">${icon.back}${person ? esc(person.name.split(' ')[0]) : esc(t('backOrbit'))}</a>
-    </header>
+  const parent = person ? '#/p/' + id : '#/';
+  return { parent, html: `${cardBar({ parent, title: person ? person.name : '', right: saveBtn('person', person ? t('save') : t('add')) })}
     <h1 class="hand title-hand">${esc(t(person ? 'titleEditPerson' : 'titleNewPerson'))}</h1>
     <form id="person" data-id="${esc(id || '')}" novalidate>
       <label class="field"><span class="label">${esc(t('name'))}</span>
         <input name="name" class="hand name-input" value="${esc(p.name)}" maxlength="60" autocomplete="off" autocapitalize="words" required></label>
-      <fieldset class="field"><legend class="label">${esc(t('whoAre'))}</legend><div class="chips">${radios('group', ['family', 'friends', 'work', 'other'].map(g => [g, t('group_' + g)]), p.group)}</div></fieldset>
-      <fieldset class="field"><legend class="label">${esc(t('howOften'))}</legend><div class="chips">${radios('cadence', RHYTHMS.map(v => [v, t('r' + v)]), p.cadenceDays)}${custom}</div></fieldset>
-      ${person ? '' : `<fieldset class="field"><legend class="label">${esc(t('lastTalk'))}</legend><div class="chips">${radios('last', LAST.map(v => [v, t('last_' + (v || 'none'))]), '')}</div></fieldset>`}
+      <div class="field"><span class="label">${esc(t('whoAre'))}</span>${seg('group', ['family', 'friends', 'work', 'other'].map(g => [g, t('group_' + g)]), p.group, t('whoAre'))}</div>
+      <fieldset class="field"><legend class="label">${esc(t('howOften'))}</legend>${chips('cadence', [...RHYTHMS.map(v => [v, t('r' + v)]), ...custom], p.cadenceDays)}</fieldset>
+      ${person ? '' : `<fieldset class="field"><legend class="label">${esc(t('lastTalk'))}</legend>${chips('last', LAST.map(v => [v, t('last_' + (v || 'none'))]), '')}</fieldset>`}
       <fieldset class="field"><legend class="label">${esc(t('birthdayLabel'))}</legend>
         <div class="row">
           <select name="bday" aria-label="${esc(t('day'))}"><option value="">${esc(t('day'))}</option>${Array.from({ length: 31 }, (_, i) => `<option${bd === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select>
@@ -479,30 +453,31 @@ function formView(id) {
         </div></fieldset>
       ${person ? '' : newAskFields()}
       <p class="error" role="alert" hidden></p>
-      <button class="btn ink big-btn" type="submit">${esc(t(person ? 'saveChanges' : 'addToOrbit'))}</button>
       ${person ? `<button class="btn danger" type="button" data-action="del-person" data-id="${esc(id)}">${esc(t('deletePerson', { name: person.name.split(' ')[0] }))}</button>` : ''}
-    </form>
-  </main>`;
+    </form>` };
 }
 
-function backupView() {
-  const state = store.load();
+// Settings: grouped lists, the iPhone Settings way.
+function settingsCard(state) {
   const n = store.daysSinceBackup();
-  const pages = state.entries.length;
-  return `<main class="paper write">
-    <header class="bar"><a class="back" href="#/">${icon.back}${esc(t('backOrbit'))}</a></header>
-    <h1 class="hand title-hand">${esc(t('titleBackup'))}</h1>
-    <p class="body">${esc(t('backupBody'))}</p>
-    <p class="body">${esc(t('backupCounts', { p: state.people.length, e: pages }))} · ${esc(t('lastBackup'))} <b>${esc(n === null ? t('never') : n === 0 ? t('todayWord') : t('agoWord', { since: formatSince(n) }))}</b></p>
-    <button class="btn ink big-btn" data-action="export">${icon.save} ${esc(t('saveBackup'))}</button>
-    <label class="btn outline big-btn file-btn">${esc(t('restoreBackup'))}<input type="file" accept="application/json,.json" data-action="import"></label>
-    <p class="small">${esc(t('restoreNote'))}</p>
-    <p class="small" id="persist"></p>
-    <fieldset class="field lang"><legend class="label">${esc(t('language'))}</legend><div class="chips">
-      ${[['auto', t('langAuto')], ['en', 'English'], ['ru', 'Русский']].map(([v, l]) => `<label class="chip"><input type="radio" name="lang" value="${v}" data-action="lang"${(store.meta().lang || 'auto') === v ? ' checked' : ''}><span${v === 'ru' ? ' lang="ru"' : v === 'en' ? ' lang="en"' : ''}>${esc(l)}</span></label>`).join('')}
-    </div></fieldset>
-    <p class="small">${esc(t('appVersion', { v: APP_VERSION }))}</p>
-  </main>`;
+  const last = n === null ? t('never') : n === 0 ? t('todayWord') : t('agoWord', { since: formatSince(n) });
+  return { parent: '#/', html: `<div class="modal-bar"><div class="navbar">
+        <span></span><span class="nav-title">${esc(t('settings'))}</span>
+        <a class="nav-btn strong" href="#/">${esc(t('done'))}</a>
+      </div></div>
+    <h1 class="hand title-hand">${esc(t('settings'))}</h1>
+    <h2 class="group-h">${esc(t('titleBackup'))}</h2>
+    <div class="group">
+      <div class="cell"><span>${esc(t('notebookRow'))}</span><span class="cell-value">${esc(t('backupCounts', { p: state.people.length, e: state.entries.length }))}</span></div>
+      <div class="cell"><span>${esc(t('lastBackupRow'))}</span><span class="cell-value">${esc(last)}</span></div>
+      <button class="cell tint" data-action="export">${esc(t('saveBackup'))}</button>
+      <label class="cell tint file-cell">${esc(t('restoreBackup'))}<input type="file" accept="application/json,.json" data-action="import"></label>
+    </div>
+    <p class="group-foot">${esc(t('backupBody'))} ${esc(t('restoreNote'))}</p>
+    <h2 class="group-h">${esc(t('language'))}</h2>
+    <div class="lang-seg">${seg('lang', [['auto', t('langAuto')], ['en', 'English'], ['ru', 'Русский']], store.meta().lang || 'auto', t('language'))}</div>
+    <p class="group-foot" id="persist"></p>
+    <p class="group-foot">${esc(t('appVersion', { v: APP_VERSION }))}</p>` };
 }
 
 // Shown instead of any screen when the saved notebook can't be read. Nothing
@@ -518,28 +493,57 @@ function rescueView(err) {
 
 // ---------- router ----------
 
-function render() {
-  const h = location.hash.replace(/^#\/?/, '');
-  const parts = h.split('/').filter(Boolean);
-  let html;
+// { person, card, factId } or null for an unknown address.
+function parseRoute() {
+  const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  if (!parts.length) return { person: null, card: null };
+  if (parts.length === 1 && parts[0] === 'add') return { person: null, card: 'add' };
+  if (parts.length === 1 && parts[0] === 'backup') return { person: null, card: 'settings' };
+  if (parts[0] !== 'p' || !parts[1]) return null;
+  const person = parts[1];
+  if (parts.length === 2) return { person, card: null };
+  if (parts.length === 3 && ['talk', 'note', 'edit', 'ask', 'fact'].includes(parts[2])) return { person, card: parts[2] };
+  if (parts.length === 4 && parts[2] === 'fact') return { person, card: 'fact', factId: parts[3] };
+  return null;
+}
+
+function cardFor(state, r) {
+  switch (r.card) {
+    case 'add': return personCard(state, null);
+    case 'settings': return settingsCard(state);
+    case 'talk': case 'note': return writeCard(state, r.person, r.card);
+    case 'edit': return personCard(state, r.person);
+    case 'ask': return askCard(state, r.person);
+    case 'fact': return factCard(state, r.person, r.factId);
+    default: return null;
+  }
+}
+
+function render({ force = false } = {}) {
+  const r = parseRoute();
+  if (!r) { location.hash = '#/'; return; }
   try {
-    if (!parts.length) html = homeView();
-    else if (parts[0] === 'add') html = formView(null);
-    else if (parts[0] === 'backup') html = backupView();
-    else if (parts[0] === 'p' && parts[1] && !parts[2]) html = personView(parts[1]);
-    else if (parts[0] === 'p' && parts[1] && (parts[2] === 'talk' || parts[2] === 'note') && !parts[3]) html = writeView(parts[1], parts[2]);
-    else if (parts[0] === 'p' && parts[1] && parts[2] === 'edit') html = formView(parts[1]);
-    else if (parts[0] === 'p' && parts[1] && parts[2] === 'ask') html = askView(parts[1]);
-    else if (parts[0] === 'p' && parts[1] && parts[2] === 'fact') html = factView(parts[1], parts[3] || null);
-    else { location.hash = '#/'; return; }
+    const state = store.load();
+    if (r.person && !state.people.some(p => p.id === r.person)) { location.hash = '#/'; return; }
+    const card = r.card ? cardFor(state, r) : null;
+    if (r.card && !card) { location.hash = r.person ? '#/p/' + r.person : '#/'; return; }
+    const rows = core.board(state, today());
+    const peek = peekPane(state, rows);
+    // A page under a card stays open behind it.
+    sheet.update(app, {
+      base: baseView(state, rows), peek: peek.html, peekId: peek.id,
+      full: r.person ? personPane(state, r.person) : null, fullId: r.person,
+      mode: r.person ? 'full' : 'peek',
+      labels: { open: t('openAria'), close: t('closeAria') }
+    });
+    sheet.setModal(card ? { key: location.hash, ...card } : null, { force });
   } catch (err) {
     if (!(err instanceof store.StoreError)) throw err;
-    html = rescueView(err);
+    sheet.destroy();
+    app.innerHTML = rescueView(err);
+    return;
   }
-  app.innerHTML = html;
-  window.scrollTo(0, 0);
-  afterRender(app);
-  app.querySelector('[autofocus]')?.focus();
+  ui.toast = null; ui.move = null;
   const persist = document.getElementById('persist');
   if (persist && navigator.storage?.persisted) {
     navigator.storage.persisted().then(ok => { persist.textContent = ok ? t('persistOk') : t('persistTip'); }).catch(() => {});
@@ -548,14 +552,14 @@ function render() {
 
 function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
 
-function showError(form, msg) { const e = form.querySelector('.error'); e.textContent = msg; e.hidden = false; }
+function showError(form, msg) { const e = form.querySelector('.error'); e.textContent = msg; e.hidden = false; e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
 
 // If the stored notebook turns unreadable mid-action, show the rescue screen
 // instead of an error (nothing was written: commit() stops first).
 function guarded(fn) {
   return async e => {
     try { await fn(e); } catch (err) {
-      if (err instanceof store.StoreError) { app.innerHTML = rescueView(err); return; }
+      if (err instanceof store.StoreError) { sheet.destroy(); app.innerHTML = rescueView(err); return; }
       throw err;
     }
   };
@@ -708,7 +712,7 @@ app.addEventListener('click', guarded(async e => {
         const { name, text } = store.backupFile(store.load());
         await shareFile(name, text);
         store.markBackedUp();
-        render();
+        render({ force: true });
       } else {
         const raw = store.rawData() || localStorage.getItem(store.RESCUE_KEY) || '';
         await shareFile(`people-notes-unreadable-${today()}.json`, raw);
@@ -718,10 +722,10 @@ app.addEventListener('click', guarded(async e => {
 }));
 
 app.addEventListener('change', guarded(async e => {
-  if (e.target.dataset?.action === 'lang') {
+  if (e.target.name === 'lang' && e.target.closest('.lang-seg')) {
     store.setMeta({ lang: e.target.value === 'auto' ? null : e.target.value });
     applyLang();
-    render();
+    render({ force: true });
     return;
   }
   if (e.target.dataset?.action !== 'import' || !e.target.files?.[0]) return;
@@ -737,11 +741,15 @@ app.addEventListener('change', guarded(async e => {
   } finally { e.target.value = ''; }
 }));
 
-window.addEventListener('hashchange', render);
-initSwipe(go);
+window.addEventListener('hashchange', () => render());
+sheet.initSheet({
+  navigate: go,
+  // Filled in as soon as the drawer starts moving up, so the page is there.
+  fullFor: id => { try { return personPane(store.load(), id); } catch { return ''; } }
+});
 // Another tab or the app coming back from the background: show fresh data.
 window.addEventListener('storage', e => { if (e.key === store.KEY) render(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.querySelector('form')) render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
 render();
 
 // Offline cache only for the real install (https, not shown inside another page).
