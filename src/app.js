@@ -6,13 +6,13 @@ import * as core from './core.js';
 import * as store from './store.js';
 import * as sheet from './sheet.js';
 import * as sky from './sky.js';
-import { defs as planetDefs, stars, sun, planetBody, moons, planetOf, typeFor, ringsFor, glowFor, SCALE, dimFor, TYPES } from './planets.js';
+import { defs as planetDefs, stars, sun, planetBody, moons, planetOf, typeFor, glowFor, SCALE, dimFor, TYPES } from './planets.js';
 import * as hero from './hero.js';
 import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.8.1';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null };
 
@@ -74,11 +74,10 @@ function lastWords(state, id) {
 
 // ---------- the orbit ----------
 
-// Rings (years known), glow (recent talks) and moons (open questions) for a person.
+// Glow (recent talks) and moons (open questions) for a person.
 function planetLook(state, person) {
   const td = today();
   return {
-    rings: ringsFor(core.yearsKnown(person, td)),
     glow: glowFor(core.recentTalks(state, person.id, td)),
     moons: core.openAsks(state, person.id, td).map(x => ({ gold: x.phase === 'ready' }))
   };
@@ -102,7 +101,7 @@ function orbitSvg(state, rows, sparks = new Set()) {
     return `<a href="#/p/${esc(person.id)}" class="planet${far ? ' far' : ''}" aria-label="${esc(person.name)}, ${when}">
       <g class="pl" data-id="${esc(person.id)}" data-r="${p.r.toFixed(2)}" data-a="${p.a.toFixed(4)}" data-size="${R.toFixed(2)}" transform="translate(${C} ${C})">
         <circle r="${Math.max(R + 8, 22)}" class="hit"/>
-        <g class="body">${planetBody(type, R, { dim: dimFor(status.ratio), rings: look.rings, glow: look.glow })}${moons(look.moons, R)}</g>
+        <g class="body">${planetBody(type, R, { dim: dimFor(status.ratio), glow: look.glow })}${moons(look.moons, R)}</g>
         ${spark}
         <text y="${(R + (type === 'saturn' ? 19 : 16)).toFixed(1)}" text-anchor="middle" class="dot-name">${esc(shortName(person.name))}</text>
       </g>
@@ -289,7 +288,7 @@ function personPane(state, id) {
   const facts = person.birthday ? `<p class="fact">${icon.cal} ${esc(t('birthday', { date: birthdayText(person.birthday) }))}</p>` : '';
   const type = planetOf(person), look = planetLook(state, person), R = HERO_R * SCALE[type];
   // Lit from the upper left, like a portrait.
-  const body = planetBody(type, R, { rings: look.rings, glow: look.glow }).replace('<g class="shade">', '<g class="shade" transform="rotate(-135)">');
+  const body = planetBody(type, R, { glow: look.glow }).replace('<g class="shade">', '<g class="shade" transform="rotate(-135)">');
   return `<div class="page-top">
       <a class="circle-btn" href="#/" aria-label="${esc(t('closeAria'))}">${icon.down}</a>
       <a class="circle-btn" href="#/p/${esc(id)}/edit" aria-label="${esc(t('editAria', { name: person.name }))}">${icon.pen}</a>

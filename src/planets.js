@@ -17,8 +17,6 @@ export const typeFor = id => TYPES[(hash(id + '·planet') >>> 3) % TYPES.length]
 // The planet a person is drawn as: their own pick, else one from their id.
 export const planetOf = person => (TYPES.includes(person.planet) ? person.planet : typeFor(person.id));
 
-// Rings for the years you have known them: 1 from a year, 2 from 3, 3 from 7, 4 from 15.
-export const ringsFor = years => (years >= 15 ? 4 : years >= 7 ? 3 : years >= 3 ? 2 : years >= 1 ? 1 : 0);
 // Atmosphere for how often you talked in the last 3 months.
 export const glowFor = talks => (talks >= 6 ? 1 : talks >= 3 ? 0.65 : talks >= 1 ? 0.35 : 0);
 const GLOW = { earth: '#7FB2FF', mars: '#FF9A6B', jupiter: '#F6C996', saturn: '#F3DEAA', neptune: '#7F9DFF', uranus: '#A6F0F4', venus: '#FFE3A2', mercury: '#DDD6CC' };
@@ -170,30 +168,15 @@ export function sun(cx, cy, r, label) {
   </g>`;
 }
 
-// Thin rings for the years known, tilted like Saturn's. The back half is
-// drawn behind the planet, the front half over it.
-function yearRings(type, R, n, front) {
-  if (!n) return '';
-  const start = type === 'saturn' ? 2.35 : 1.55;
-  let out = '';
-  for (let i = 0; i < n; i++) {
-    const rx = start + 0.2 * i;
-    out += `<ellipse class="yr-ring" rx="${rx.toFixed(2)}" ry="${(rx * 0.26).toFixed(3)}"/>`;
-  }
-  return `<g transform="scale(${R.toFixed(2)}) rotate(-20)"${front ? ' clip-path="url(#pn-lower)"' : ''} class="yr-rings">${out}</g>`;
-}
-
 // One planet at the origin, radius R. The caller moves it into place and
 // turns the shade layer toward the sun.
-// rings: years known (0–4) · glow: recent talks (0–1) · dim: far from the sun (0–0.5)
-export function planetBody(type, R, { dim = 0, rings = 0, glow = 0 } = {}) {
+// glow: recent talks (0–1) · dim: far from the sun (0–0.5)
+export function planetBody(type, R, { dim = 0, glow = 0 } = {}) {
   const r = R.toFixed(2);
   return `${glow > 0 ? `<circle class="glow" r="${(R * 1.6).toFixed(2)}" fill="url(#pn-glow-${type})" opacity="${glow}"/>` : ''}
-    ${yearRings(type, R, rings, false)}
     <g transform="scale(${r})"><use href="#pn-${type}"/></g>
     <g class="shade"><circle r="${r}" fill="url(#pn-shade)"/></g>
-    ${dim > 0 ? `<circle r="${r}" fill="#05070F" opacity="${dim.toFixed(2)}"/>` : ''}
-    ${yearRings(type, R, rings, true)}`;
+    ${dim > 0 ? `<circle r="${r}" fill="#05070F" opacity="${dim.toFixed(2)}"/>` : ''}`;
 }
 
 // Where moon k of n is at angle phi: a tilted circle around the planet.

@@ -1,4 +1,4 @@
-// What a planet shows: its kind, rings (years known), glow (recent talks).
+// What a planet shows: its kind, glow (recent talks), moons (open questions).
 import assert from 'node:assert/strict';
 import * as C from '../src/core.js';
 import * as P from '../src/planets.js';
@@ -30,10 +30,6 @@ ok('years known: from known-since, else from when they were added', () => {
   assert.equal(C.yearsKnown({ knownSince: null, createdAt: '2026-11-01T00:00:00Z' }, day('2026-12-19')), 0);
 });
 
-ok('rings: 1 from a year, 2 from 3, 3 from 7, 4 from 15', () => {
-  assert.deepEqual([0, 1, 2, 3, 6, 7, 14, 15, 40].map(P.ringsFor), [0, 1, 1, 2, 2, 3, 3, 4, 4]);
-});
-
 ok('glow: talks in the last 90 days', () => {
   let s = C.addPerson(C.emptyState(), { id: 'a', name: 'A' }, day('2026-01-01'));
   for (const d of ['2026-06-01', '2026-10-01', '2026-11-01', '2026-12-01']) s = C.addEntry(s, { personId: 'a', date: d }, day(d));
@@ -42,12 +38,11 @@ ok('glow: talks in the last 90 days', () => {
   assert.deepEqual([0, 1, 2, 3, 5, 6, 20].map(P.glowFor), [0, 0.35, 0.35, 0.65, 0.65, 1, 1]);
 });
 
-ok('planet markup: rings, glow and moons only when there are some', () => {
+ok('planet markup: glow and moons only when there are some; no year rings', () => {
   const plain = P.planetBody('earth', 13);
-  assert.ok(!plain.includes('pn-glow') && !plain.includes('yr-ring'));
-  const rich = P.planetBody('earth', 13, { rings: 2, glow: 0.65 });
-  assert.equal((rich.match(/class="yr-ring"/g) || []).length, 4);   // each ring: back half + front half
-  assert.ok(rich.includes('url(#pn-glow-earth)'));
+  assert.ok(!plain.includes('pn-glow'));
+  const rich = P.planetBody('earth', 13, { glow: 0.65 });
+  assert.ok(rich.includes('url(#pn-glow-earth)') && !rich.includes('ring'));
   assert.equal((P.moons([{ gold: false }, { gold: true }], 13).match(/class="moon[ "]/g) || []).length, 2);
   assert.ok(P.moons([{ gold: true }], 13).includes('moon gold'));
   assert.equal(P.moons([], 13), '');

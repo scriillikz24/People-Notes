@@ -30,10 +30,8 @@ The data lives in the phone's storage for this app.
 
 You are the sun; each person is a planet (Earth, Mars, Jupiter, Saturn,
 Neptune, Uranus, Venus or Mercury: picked from their id, or chosen in
-Edit). A planet tells the story of the relationship: rings for the years
-you have known each other (1 from a year, 2 from 3, 3 from 7, 4 from 15;
-set "Known since" in Edit), a glow for how often you talked in the last 3
-months, and moons for the open questions in "Next time, ask" (gold when a
+Edit). A planet tells the story of the relationship: a glow for how often you
+talked in the last 3 months, and moons for the open questions in "Next time, ask" (gold when a
 follow-up's day has come). Opening a page, the planet flies from its orbit
 into the page header with the card, and back when it closes. The longer since you talked, the farther out it orbits and the
 less sunlight it gets. Planets circle you, the close ones faster, as in a

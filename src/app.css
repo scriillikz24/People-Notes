@@ -154,8 +154,7 @@ a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none
 .page-meta { margin: -8px 0 0; font-size: 15px; color: var(--label-2); text-align: center; }
 .page-meta.sub { margin-top: -12px; font-size: 13px; color: var(--label-3); }
 .strip.on-paper { margin-top: 2px; }
-/* Rings, glow and moons */
-.yr-ring { fill: none; stroke: #E9DFC8; stroke-width: 0.05; opacity: 0.6; }
+/* Moons */
 .moon { fill: url(#pn-moon); }
 .moon.gold { fill: #FFD27A; }
 /* Planet picker */
