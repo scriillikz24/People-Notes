@@ -1,5 +1,5 @@
 // Offline cache. Bump VERSION on every release so phones pick up new files.
-const VERSION = 'people-notes-1.6.0';
+const VERSION = 'people-notes-1.7.0';
 const FONTS = ['caveat-latin-500-normal', 'caveat-latin-ext-500-normal', 'caveat-latin-700-normal', 'caveat-latin-ext-700-normal',
   'lora-latin-400-normal', 'lora-latin-ext-400-normal', 'lora-latin-400-italic', 'lora-latin-ext-400-italic',
   'lora-latin-600-normal', 'lora-latin-ext-600-normal',

@@ -11,7 +11,7 @@ import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.7.0';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null };
 
@@ -518,8 +518,8 @@ function render({ force = false } = {}) {
     sheet.update(app, {
       base: baseView(state, rows), peek: peek.html, peekId: peek.id,
       full: r.person ? personPane(state, r.person) : null, fullId: r.person,
-      mode: r.person ? 'full' : 'peek',
-      labels: { open: t('openAria'), close: t('closeAria') }
+      mode: r.person ? 'full' : 'low', low: store.meta().sheetLow === 'min' ? 'min' : 'peek',
+      labels: { open: t('openAria'), close: t('closeAria'), show: t('showAria') }
     });
     sky.attach(app.querySelector('.base .orbit'), { moved: ui.move });
     sheet.setModal(card ? { key: location.hash, ...card } : null, { force });
@@ -731,7 +731,9 @@ window.addEventListener('hashchange', () => render());
 sheet.initSheet({
   navigate: go,
   // Filled in as soon as the drawer starts moving up, so the page is there.
-  fullFor: id => { try { return personPane(store.load(), id); } catch { return ''; } }
+  fullFor: id => { try { return personPane(store.load(), id); } catch { return ''; } },
+  // Tucked away or not: kept for the next time the app opens.
+  onLow: mode => { try { store.setMeta({ sheetLow: mode }); } catch { /* full storage */ } }
 });
 // Another tab or the app coming back from the background: show fresh data.
 window.addEventListener('storage', e => { if (e.key === store.KEY) render(); });

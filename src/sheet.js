@@ -1,6 +1,7 @@
 // People Notes — the sheet. The drawer on the orbit and a person's page are
-// one card, like the sheet in Apple Maps: it rests low (the drawer) or high
-// (the page). Its position drives everything else at once: the orbit behind
+// one card, like the sheet in Apple Maps, with three resting places: tucked
+// away (only its grabber shows, the orbit has the screen), low (the drawer)
+// or high (the page). Its position drives everything else at once: the orbit behind
 // it shrinks back and dims, and the drawer's words fade into the page's.
 // Moves follow the finger, then a spring takes over with the finger's speed.
 //
@@ -13,12 +14,15 @@ const FLICK = 700;   // px/s: faster than this, the direction decides
 
 const S = {
   stage: null, base: null, scrim: null, card: null, peek: null, full: null, host: null,
-  y: 0, yFull: 0, yPeek: 0, mode: 'peek', mounted: false,
+  y: 0, yFull: 0, yPeek: 0, yMin: 0, peekH: 0, minH: 0,
+  mode: 'peek',          // 'full' | 'peek' | 'min'
+  low: 'peek',           // where the card rests when no page is open
+  mounted: false,
   stop: null,            // stops the running spring
   peekId: null, fullId: null, fullHtml: '', baseHtml: '', peekHtml: '',
   modal: null, modalKey: null
 };
-let hooks = { navigate: () => {}, fullFor: () => '' };
+let hooks = { navigate: () => {}, fullFor: () => '', onLow: () => {} };
 
 // ---------- spring ----------
 
@@ -46,7 +50,7 @@ function spring(from, to, v0, onFrame, onDone) {
 const band = (d, dim = 500) => (1 - 1 / (d * 0.55 / dim + 1)) * dim;
 function rubber(y) {
   if (y < S.yFull) return S.yFull - band(S.yFull - y, 60);    // open: barely gives
-  if (y > S.yPeek) return S.yPeek + band(y - S.yPeek, 140);
+  if (y > S.yMin) return S.yMin + band(y - S.yMin, 140);
   return y;
 }
 
@@ -62,6 +66,7 @@ function ensureStage(app) {
         <div class="pane peek"></div>
         <div class="pane full" tabindex="-1"></div>
       </section>
+      <div class="safe-probe"></div>
     </div>
     <div class="modal-host"></div>`;
   Object.assign(S, {
@@ -77,12 +82,20 @@ export function destroy() { S.stop?.(); S.stop = null; S.mounted = false; }
 
 function measure() {
   S.yFull = parseFloat(getComputedStyle(S.card).top) || 0;
-  const ph = S.peek.offsetHeight;
-  S.yPeek = Math.max(S.yFull + 120, window.innerHeight - ph);
-  S.stage.style.setProperty('--peek-h', `${ph}px`);
+  const H = window.innerHeight;
+  S.peekH = S.peek.offsetHeight;
+  S.minH = 30 + (S.stage.querySelector('.safe-probe')?.offsetHeight || 0);   // grabber + home bar
+  S.yPeek = Math.max(S.yFull + 120, H - S.peekH);
+  S.yMin = Math.max(S.yPeek + 40, H - S.minH);
 }
 
-const target = mode => (mode === 'full' ? S.yFull : S.yPeek);
+// The orbit gets whatever the resting card leaves free.
+function setRoom() {
+  const low = S.mode === 'full' ? S.low : S.mode;
+  S.stage.style.setProperty('--peek-h', `${low === 'min' ? S.minH : S.peekH}px`);
+}
+
+const target = mode => (mode === 'full' ? S.yFull : mode === 'min' ? S.yMin : S.yPeek);
 
 // Everything follows the card's position.
 function apply(y) {
@@ -94,32 +107,39 @@ function apply(y) {
   S.base.style.borderRadius = `${(p * 14).toFixed(1)}px`;
   S.scrim.style.opacity = (p * 0.45).toFixed(3);
   // One after the other, so the two never show at once.
-  S.peek.style.opacity = clamp(1 - p / 0.2).toFixed(3);
+  const tuck = clamp((y - S.yPeek) / Math.max(1, S.yMin - S.yPeek));   // 0 drawer, 1 tucked away
+  S.peek.style.opacity = Math.min(clamp(1 - p / 0.2), clamp(1 - tuck * 1.6)).toFixed(3);
   S.full.style.opacity = clamp((p - 0.2) / 0.38).toFixed(3);
 }
 
 function settleFlags() {
-  const open = S.mode === 'full';
-  S.base.inert = open; S.peek.inert = open; S.full.inert = !open;
-  S.peek.setAttribute('aria-hidden', String(open));
+  const open = S.mode === 'full', tucked = S.mode === 'min';
+  S.base.inert = open; S.peek.inert = open || tucked; S.full.inert = !open;
+  S.peek.setAttribute('aria-hidden', String(open || tucked));
+  S.card.classList.toggle('tucked', tucked);
+  setRoom();
   S.full.setAttribute('aria-hidden', String(!open));
   S.card.classList.toggle('open', open);
-  S.card.querySelector('.grabber')?.setAttribute('aria-label', open ? (S.labels?.close || 'Close') : (S.labels?.open || 'Open'));
+  S.card.querySelector('.grabber')?.setAttribute('aria-label',
+    open ? (S.labels?.close || 'Close') : tucked ? (S.labels?.show || 'Show') : (S.labels?.open || 'Open'));
 }
 
 function moveTo(mode, v0 = 0) {
   S.stop?.();
   S.mode = mode;
+  if (mode !== 'full' && mode !== S.low) { S.low = mode; hooks.onLow(mode); }
   if (mode === 'full') { S.full.inert = false; S.peek.inert = true; }
   const to = target(mode);
   S.stop = spring(S.y, to, v0, apply, () => { S.stop = null; settleFlags(); });
 }
 
 // Called by the app on every render of the orbit or a person's page.
-// parts: { base, peek, peekId, full, fullId, mode, labels }
+// parts: { base, peek, peekId, full, fullId, mode ('full' | 'low'), low, labels }
 export function update(app, parts) {
   const fresh = ensureStage(app);
   S.labels = parts.labels;
+  if (fresh && parts.low) S.low = parts.low;
+  const mode = parts.mode === 'full' ? 'full' : S.low;
   if (parts.base !== S.baseHtml) { S.base.innerHTML = parts.base; S.baseHtml = parts.base; }
   if (parts.peek !== S.peekHtml) { S.peek.innerHTML = parts.peek; S.peekHtml = parts.peek; }
   S.peekId = parts.peekId || null;
@@ -132,12 +152,12 @@ export function update(app, parts) {
   const wasMode = S.mode;
   measure();
   if (fresh) {
-    S.mode = parts.mode;
-    apply(target(parts.mode));
+    S.mode = mode;
+    apply(target(mode));
     settleFlags();
-  } else if (parts.mode !== wasMode || (!S.stop && Math.abs(S.y - target(parts.mode)) > 1)) {
-    moveTo(parts.mode);
-  }
+  } else if (mode !== wasMode || (!S.stop && Math.abs(S.y - target(mode)) > 1)) {
+    moveTo(mode);
+  } else setRoom();
 }
 
 // ---------- modal cards ----------
@@ -233,7 +253,7 @@ export function initSheet(h) {
     if (!g.active) {
       let ours;
       if (g.kind === 'modal') ours = dy > 0;
-      else if (g.from === 'peek' || g.onGrabber) ours = true;
+      else if (g.from !== 'full' || g.onGrabber) ours = true;
       else ours = dy > 0 || S.y > S.yFull + 1;    // open page: only a pull down
       if (Math.abs(dx) > Math.abs(dy) + 2 || (dy !== 0 && !ours)) {
         if (g.kind === 'card' && S.y !== target(S.mode)) moveTo(S.mode);   // caught mid-flight, let go
@@ -242,7 +262,7 @@ export function initSheet(h) {
       if (e.cancelable) e.preventDefault();      // no rubber band from Safari
       if (Math.abs(dy) < 5) return;
       g.active = true;
-      if (g.kind === 'card' && g.from === 'peek' && S.peekId && S.fullId !== S.peekId) {
+      if (g.kind === 'card' && g.from !== 'full' && S.peekId && S.fullId !== S.peekId) {
         const html = hooks.fullFor(S.peekId);
         S.full.innerHTML = html; S.fullHtml = html; S.fullId = S.peekId; S.full.scrollTop = 0;
       }
@@ -281,16 +301,22 @@ export function initSheet(h) {
       } else slide(s.el, s.cur || 0, 0, v);
       return;
     }
-    // A clear flick always goes its way; otherwise, where would the card
-    // come to rest if it kept gliding? Go to the nearer end, like iOS.
-    let mode;
-    if (v < -FLICK) mode = 'full';
-    else if (v > FLICK) mode = 'peek';
-    else mode = S.y + v * 0.3 < (S.yFull + S.yPeek) / 2 ? 'full' : 'peek';
-    if (mode === 'full' && !S.fullId) mode = 'peek';
-    const changed = mode !== S.mode;
+    // Where would the card come to rest if it kept gliding? Go to the
+    // nearest resting place, like iOS; a clear flick always moves at least
+    // one place its way, but never skips one (tucked → page goes via drawer).
+    const stops = [['full', S.yFull], ['peek', S.yPeek], ['min', S.yMin]].filter(([m]) => m !== 'full' || S.fullId);
+    const proj = S.y + v * 0.3;
+    const nearest = list => list.reduce((a, b) => (Math.abs(b[1] - proj) < Math.abs(a[1] - proj) ? b : a));
+    let mode = nearest(stops)[0];
+    const here = stops.findIndex(([m]) => m === s.from);
+    if (Math.abs(v) > FLICK && here >= 0) {
+      const next = stops[here + (v < 0 ? -1 : 1)];
+      if (next) mode = next[0];
+    }
+    const wasOpen = S.mode === 'full';
     moveTo(mode, v);
-    if (changed) hooks.navigate(mode === 'full' ? '#/p/' + S.fullId : '#/');
+    if (mode === 'full' && !wasOpen) hooks.navigate('#/p/' + S.fullId);
+    else if (mode !== 'full' && wasOpen) hooks.navigate('#/');
   };
   document.addEventListener('touchend', () => end(false));
   document.addEventListener('touchcancel', () => end(true));
@@ -301,6 +327,7 @@ export function initSheet(h) {
     if (e.target.closest('[data-grabber]') && S.mounted) {
       e.preventDefault();
       if (S.mode === 'full') hooks.navigate('#/');
+      else if (S.mode === 'min') moveTo('peek');
       else if (S.peekId) hooks.navigate('#/p/' + S.peekId);
     }
   }, true);

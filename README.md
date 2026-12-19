@@ -43,7 +43,9 @@ open or the app is in the background, and stops with Reduce Motion
 ## Gestures
 
 The drawer on the orbit and a person's page are one card, like the sheet in
-Apple Maps. Drag it up to open the page, drag the page down from the top to
+Apple Maps. Swipe the drawer down to tuck it away so only the orbit shows
+(it stays that way next time; tap or swipe up the bar to bring it back).
+Drag it up to open the page, drag the page down from the top to
 close it; it follows your finger, a quick flick is enough, and you can catch
 it mid-way. The orbit shrinks back and dims behind the open page. Forms
 (a talk, a note, settings) open as cards from the bottom with Cancel and
