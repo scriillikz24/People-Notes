@@ -54,7 +54,9 @@ a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none
 .stage::after { content: ''; position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 10; transition: opacity .5s var(--ease); }
 .stage.covered { transform: translateY(calc(var(--safe-top) * .35)) scale(.93); border-radius: 14px; }
 .stage.covered::after { opacity: .3; }
-.base { background: linear-gradient(180deg, var(--sky-a) 0%, var(--sky-b) 48%, var(--sky-c) 100%);
+/* Fixed round corners: hidden by the screen's own corners until the orbit
+   recedes (animating them would redraw the orbit every frame). */
+.base { border-radius: 14px; background: linear-gradient(180deg, var(--sky-a) 0%, var(--sky-b) 48%, var(--sky-c) 100%);
   position: absolute; inset: 0; max-width: 480px; margin: 0 auto; overflow: hidden; transform-origin: 50% 0;
   display: flex; flex-direction: column; gap: 10px;
   padding: calc(8px + var(--safe-top)) 20px calc(var(--peek-h, 240px) + 4px); will-change: transform; }
@@ -137,13 +139,6 @@ a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none
   -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent); mask-image: linear-gradient(180deg, #000 55%, transparent); }
 .edge-glass i:nth-child(2) { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
   -webkit-mask-image: linear-gradient(180deg, #000 25%, transparent 65%); mask-image: linear-gradient(180deg, #000 25%, transparent 65%); }
-.edge-glass::after { position: absolute; inset: 0; content: ''; }
-.edge-glass i:nth-child(1) { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
-  -webkit-mask-image: linear-gradient(180deg, #000 60%, transparent); mask-image: linear-gradient(180deg, #000 60%, transparent); }
-.edge-glass i:nth-child(2) { -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px);
-  -webkit-mask-image: linear-gradient(180deg, #000 40%, transparent 78%); mask-image: linear-gradient(180deg, #000 40%, transparent 78%); }
-.edge-glass i:nth-child(3) { -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
-  -webkit-mask-image: linear-gradient(180deg, #000 18%, transparent 58%); mask-image: linear-gradient(180deg, #000 18%, transparent 58%); }
 .edge-glass::after { background: linear-gradient(180deg, color-mix(in srgb, var(--sky-a) 86%, transparent) 0%,
   color-mix(in srgb, var(--sky-a) 38%, transparent) 45%, transparent 100%); }
 .bar, .title, .toast, .nudge { position: relative; z-index: 2; }
@@ -442,11 +437,11 @@ button.cell:active, label.cell:active { background: var(--press); }
 
 /* ---------- Liquid Glass ---------- */
 :root {
-  --glass-bg: rgba(255,255,255,.55); --glass-hi: rgba(255,255,255,.9); --glass-line: rgba(60,48,36,.1);
+  --glass-bg: rgba(255,255,255,.55); --glass-hi: rgba(255,255,255,.9); --glass-line: rgba(60,48,36,.1); --glass-solid: rgba(250,247,240,.9);
   --glass-shadow: 0 8px 22px rgba(43,42,58,.14), 0 1px 3px rgba(43,42,58,.08);
 }
 :root[data-theme=dark] {
-  --glass-bg: rgba(255,255,255,.08); --glass-hi: rgba(255,255,255,.28); --glass-line: rgba(255,255,255,.12);
+  --glass-bg: rgba(255,255,255,.08); --glass-hi: rgba(255,255,255,.28); --glass-line: rgba(255,255,255,.12); --glass-solid: rgba(44,47,62,.92);
   --glass-shadow: 0 10px 24px rgba(0,0,0,.45), 0 1px 3px rgba(0,0,0,.3);
 }
 /* Frosted, with light catching the top edge: on paper… */
@@ -495,3 +490,9 @@ button.cell:active, label.cell:active { background: var(--press); }
   box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 8px 22px -6px var(--tint); }
 :root[data-theme=dark] .intro-go { color: #1B1F2E; }
 @media (prefers-reduced-motion: reduce) { .intro-list li { animation: none; } }
+
+/* A moving card's glass is frosted without blurring (see sheet.js). */
+.card.moving .glass-btn, .card.moving .glass-bar { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.card.moving .glass-bar, .card.moving .glass-btn:not(.tinted) { background: linear-gradient(180deg, rgba(255,255,255,.3), rgba(255,255,255,0) 55%), var(--glass-solid); }
+/* …and the orbit's glass edge goes while the orbit recedes. */
+.base.receding .edge-glass { opacity: 0; visibility: hidden; transition: opacity .15s, visibility 0s .15s; }

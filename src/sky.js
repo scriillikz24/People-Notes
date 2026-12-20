@@ -125,9 +125,20 @@ function collide(group) {
 const IDLE_STEP = 1000 / 30 - 2;
 const lively = () => drag?.active || camera.busy() || items.some(it => it.boost || it.nudge || it.r !== it.target);
 
+// While a page opens over the orbit, the planets wait (they are behind the
+// dimmed, receding orbit, and the card's motion gets the whole frame).
+let paused = false;
+export function pause(on) {
+  if (paused === on) return;
+  paused = on;
+  svg?.closest('.base')?.classList.toggle('receding', on);
+  if (!on && svg && !raf && !reduced()) { last = performance.now(); raf = requestAnimationFrame(frame); }
+}
+
 function frame(now) {
   raf = 0;
   if (!svg || !svg.isConnected) { svg = null; items = []; return; }
+  if (paused && !heroVisible) { last = now; raf = requestAnimationFrame(frame); return; }
   if (now - last < IDLE_STEP && !lively()) { raf = requestAnimationFrame(frame); return; }
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if ((checkIn -= dt) <= 0) {

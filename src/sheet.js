@@ -100,6 +100,19 @@ function setRoom() {
 const target = mode => (mode === 'full' ? S.yFull : mode === 'min' ? S.yMin : S.yPeek);
 
 // Everything follows the card's position.
+// The orbit recedes behind an opening page: a little down and smaller,
+// about its top centre. (hero.js uses this too, so it reads no layout.)
+export const recede = p => ({ scale: 1 - 0.07 * p, dy: p * 8 });
+
+// While the card moves, its glass stops blurring what is under it (a blur
+// redone every frame is the costliest thing on the page); it comes back
+// when the card comes to rest.
+function moving(on) {
+  if (S.moving === on) return;
+  S.moving = on;
+  S.card.classList.toggle('moving', on);
+}
+
 function apply(y) {
   S.y = y;
   S.card.style.transform = `translate3d(0, ${(y - S.yFull).toFixed(2)}px, 0)`;
@@ -111,8 +124,8 @@ function apply(y) {
   S.card.style.clipPath = `inset(0px ${m.toFixed(2)}px ${bottom.toFixed(2)}px ${m.toFixed(2)}px round ${rad.toFixed(1)}px)`;
   const span = Math.max(1, S.yPeek - S.yFull);
   const p = clamp((S.yPeek - y) / span);            // 0 resting low, 1 open
-  S.base.style.transform = `translate3d(0, ${(p * 8).toFixed(2)}px, 0) scale(${(1 - 0.07 * p).toFixed(4)})`;
-  S.base.style.borderRadius = `${(p * 14).toFixed(1)}px`;
+  const r = recede(p);
+  S.base.style.transform = `translate3d(0, ${r.dy.toFixed(2)}px, 0) scale(${r.scale.toFixed(4)})`;
   S.scrim.style.opacity = (p * 0.45).toFixed(3);
   // One after the other, so the two never show at once.
   const tuck = clamp((y - S.yPeek) / Math.max(1, S.yMin - S.yPeek));   // 0 drawer, 1 tucked away
@@ -121,7 +134,7 @@ function apply(y) {
     const shift = tuck * (S.peekH - S.minH) / 2;
     S.orbit.style.transform = `translate3d(0, ${shift.toFixed(2)}px, 0)`;
   }
-  hooks.onProgress(p, S.fullId);
+  hooks.onProgress(p, S.fullId, y - S.yFull);
   S.full.style.opacity = clamp((p - 0.2) / 0.38).toFixed(3);
 }
 
@@ -143,7 +156,8 @@ function moveTo(mode, v0 = 0) {
   if (mode !== 'full' && mode !== S.low) { S.low = mode; hooks.onLow(mode); }
   if (mode === 'full') { S.full.inert = false; S.peek.inert = true; }
   const to = target(mode);
-  S.stop = spring(S.y, to, v0, apply, () => { S.stop = null; settleFlags(); });
+  moving(true);
+  S.stop = spring(S.y, to, v0, apply, () => { S.stop = null; moving(false); settleFlags(); });
 }
 
 // Called by the app on every render of the orbit or a person's page.
@@ -276,6 +290,7 @@ export function initSheet(h) {
       if (e.cancelable) e.preventDefault();      // no rubber band from Safari
       if (Math.abs(dy) < 5) return;
       g.active = true;
+      if (g.kind === 'card') moving(true);
       if (g.kind === 'card' && g.from !== 'full' && S.peekId && S.fullId !== S.peekId) {
         const html = hooks.fullFor(S.peekId);
         S.full.innerHTML = html; S.fullHtml = html; S.fullId = S.peekId; S.full.scrollTop = 0;
