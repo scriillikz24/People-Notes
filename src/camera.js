@@ -89,6 +89,9 @@ export function attach(el) {
     });
     labelS = 0;
   }
+  // The glass under the headline reaches down to where the orbit starts.
+  const base = wrap?.closest('.base');
+  if (base) base.style.setProperty('--edge-h', `${wrap.offsetTop + parseFloat(getComputedStyle(wrap).paddingTop)}px`);
   listen();
   apply();
 }

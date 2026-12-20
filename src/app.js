@@ -12,7 +12,7 @@ import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '2.2.1';
+const APP_VERSION = '2.3.0';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null };
 
@@ -209,6 +209,7 @@ function baseView(state, rows) {
     </header>
     <h1 class="title">${headline(rows, fus)}</h1>
     ${toastHtml()}${nudge}
+    <div class="edge-glass" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="orbit-wrap">${orbitSvg(state, rows, new Set(fus.map(f => f.person.id)))}
       <button type="button" class="icon-btn cam-reset" aria-label="${esc(t('showAll'))}">${icon.fit}</button></div>`;
 }

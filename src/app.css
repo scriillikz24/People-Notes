@@ -123,9 +123,22 @@ a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none
      and down under the card, so a zoomed orbit has room; towards the top it
      fades out softly instead of ending at an edge. */
   margin: -150px -20px -320px; padding: 150px 20px 320px; pointer-events: none;
-  -webkit-mask-image: linear-gradient(180deg, transparent 40px, rgba(0,0,0,.12) 95px, rgba(0,0,0,.45) 130px, rgba(0,0,0,.82) 160px, #000 185px);
-  mask-image: linear-gradient(180deg, transparent 40px, rgba(0,0,0,.12) 95px, rgba(0,0,0,.45) 130px, rgba(0,0,0,.82) 160px, #000 185px); }
+  -webkit-mask-image: linear-gradient(180deg, transparent 10px, rgba(0,0,0,.5) 60px, #000 120px);
+  mask-image: linear-gradient(180deg, transparent 10px, rgba(0,0,0,.5) 60px, #000 120px); }
 .orbit-wrap .orbit { pointer-events: auto; }
+/* Liquid Glass edge: what passes under the headline is blurred more and
+   more towards the top (three layers of frosted glass, each fading in
+   further up) and dimmed a little, so the text stays readable. */
+.edge-glass { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--edge-h, 180px) + 28px); z-index: 1; pointer-events: none; }
+.edge-glass i, .edge-glass::after { position: absolute; inset: 0; content: ''; }
+.edge-glass i:nth-child(1) { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  -webkit-mask-image: linear-gradient(180deg, #000 60%, transparent); mask-image: linear-gradient(180deg, #000 60%, transparent); }
+.edge-glass i:nth-child(2) { -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px);
+  -webkit-mask-image: linear-gradient(180deg, #000 40%, transparent 78%); mask-image: linear-gradient(180deg, #000 40%, transparent 78%); }
+.edge-glass i:nth-child(3) { -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  -webkit-mask-image: linear-gradient(180deg, #000 18%, transparent 58%); mask-image: linear-gradient(180deg, #000 18%, transparent 58%); }
+.edge-glass::after { background: linear-gradient(180deg, color-mix(in srgb, var(--sky-a) 72%, transparent) 0%,
+  color-mix(in srgb, var(--sky-a) 38%, transparent) 45%, transparent 100%); }
 .bar, .title, .toast, .nudge { position: relative; z-index: 2; }
 .cam-reset { position: absolute; top: 186px; right: 36px; opacity: 0; transform: scale(.6); pointer-events: none;
   transition: opacity .25s, transform .35s var(--ease); }
