@@ -61,16 +61,19 @@ function ensureStage(app) {
   app.innerHTML = `<div class="stage">
       <main class="sky home base"></main>
       <div class="scrim"></div>
-      <section class="card paper">
-        <button class="grabber" type="button" data-grabber></button>
-        <div class="pane peek"></div>
-        <div class="pane full" tabindex="-1"></div>
-      </section>
+      <div class="sheet-frame"><div class="sheet-inner">
+        <section class="card paper">
+          <button class="grabber" type="button" data-grabber></button>
+          <div class="pane peek"></div>
+          <div class="pane full" tabindex="-1"></div>
+        </section>
+      </div></div>
       <div class="safe-probe"></div>
     </div>
     <div class="modal-host"></div>`;
   Object.assign(S, {
     stage: app.querySelector('.stage'), base: app.querySelector('.base'), scrim: app.querySelector('.scrim'),
+    frame: app.querySelector('.sheet-frame'), inner: app.querySelector('.sheet-inner'),
     card: app.querySelector('.card'), peek: app.querySelector('.peek'), full: app.querySelector('.full'),
     host: app.querySelector('.modal-host'), mounted: true, fullHtml: '', baseHtml: '', peekHtml: '',
     modal: null, modalKey: null, fullId: null
@@ -87,6 +90,7 @@ function measure() {
   S.minH = 30 + (S.stage.querySelector('.safe-probe')?.offsetHeight || 0);   // grabber + home bar
   S.yPeek = Math.max(S.yFull + 120, H - S.peekH);
   S.cardH = S.card.offsetHeight;
+  S.W = S.frame.offsetWidth || window.innerWidth; S.H = H; S.inset = null;
   S.yMin = Math.max(S.yPeek + 40, H - S.minH);
 }
 
@@ -117,11 +121,19 @@ function apply(y) {
   S.y = y;
   S.card.style.transform = `translate3d(0, ${(y - S.yFull).toFixed(2)}px, 0)`;
   // Resting low it floats, inset with round corners like an iOS 26 sheet;
-  // opening, it grows to the screen's edges.
+  // opening, it grows to the screen's edges. The card sits in a frame with
+  // round corners that is scaled in a little, and the card is scaled back out
+  // by the same amount: the corners move in, the card's contents don't change.
+  // Only transforms change, so the phone's GPU does it without redrawing the
+  // page (a clip-path redone every frame made it repaint the whole page).
   const lowness = clamp((y - S.yFull) / Math.max(1, S.yPeek - S.yFull));
-  const m = 8 * lowness, rad = 16 + 18 * lowness;
-  const bottom = Math.max(0, y + S.cardH - (window.innerHeight - m));
-  S.card.style.clipPath = `inset(0px ${m.toFixed(2)}px ${bottom.toFixed(2)}px ${m.toFixed(2)}px round ${rad.toFixed(1)}px)`;
+  const m = +(8 * lowness).toFixed(2);
+  if (m !== S.inset) {
+    S.inset = m;
+    const sx = (S.W - 2 * m) / S.W, sy = (S.H - m) / S.H;
+    S.frame.style.transform = m ? `scale(${sx.toFixed(5)}, ${sy.toFixed(5)})` : '';
+    S.inner.style.transform = m ? `scale(${(1 / sx).toFixed(5)}, ${(1 / sy).toFixed(5)})` : '';
+  }
   const span = Math.max(1, S.yPeek - S.yFull);
   const p = clamp((S.yPeek - y) / span);            // 0 resting low, 1 open
   const r = recede(p);

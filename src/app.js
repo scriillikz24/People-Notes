@@ -12,7 +12,7 @@ import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '2.3.2';
+const APP_VERSION = '2.4.0';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null };
 

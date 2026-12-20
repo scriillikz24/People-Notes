@@ -66,6 +66,13 @@ corona and sparks are animated in the same loop as the planets, the planets
 are drawn 30 times a second unless a finger or the view is moving, and the
 glass under the headline exists only while the orbit is zoomed or moved.
 
+Opening and closing a page changes only transforms and opacities, which the
+phone's GPU handles without redrawing anything: the two panes (drawer and
+page) and the dimming are layers of their own, and the floating sheet's inset
+and round bottom corners come from a frame that is scaled in while the card
+inside is scaled back out (an animated `clip-path` made Safari repaint the
+whole page every frame).
+
 ## Welcome
 
 The first time the app opens, a welcome sheet introduces it the way Apple's
