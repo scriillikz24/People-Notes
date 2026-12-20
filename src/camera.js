@@ -139,7 +139,7 @@ function tick(now) {
   if (anim) raf = requestAnimationFrame(tick);
 }
 
-function stop() { anim = null; if (raf) { cancelAnimationFrame(raf); raf = 0; } }
+function stop() { const was = anim; anim = null; if (raf) { cancelAnimationFrame(raf); raf = 0; } if (was) apply(); }
 
 // Back inside the limits, keeping the point q (view units) where it is.
 function settle(q) {
@@ -237,6 +237,7 @@ function listen() {
         const q = pinch.q;
         pinch = null;
         settle(q);                    // a finger still down just rests
+        if (!anim) apply();           // at rest: drawings are made sharp
       }
       return;
     }
@@ -265,6 +266,7 @@ function listen() {
       else { to[k] = end; v[k] = vel; w[k] = GLIDE; }
     }
     if (Math.abs(to.tx - cam.tx) + Math.abs(to.ty - cam.ty) > 0.05) animate(to, { v, w });
+    else apply();
   };
   document.addEventListener('pointerup', up);
   document.addEventListener('pointercancel', up);

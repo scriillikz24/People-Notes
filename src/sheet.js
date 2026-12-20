@@ -330,13 +330,18 @@ export function initSheet(h) {
     } else {
       let y = g.start + dy;
       if (!S.peekId && y < S.yPeek) y = S.yPeek - band(S.yPeek - y) * 0.25;  // empty orbit: nothing to open
-      apply(rubber(y));
+      // Touches can come faster than the screen draws: draw once a frame,
+      // at the latest position.
+      S.dragY = rubber(y);
+      if (!S.dragRaf) S.dragRaf = requestAnimationFrame(() => { S.dragRaf = 0; if (S.dragY != null) apply(S.dragY); });
     }
   }, { passive: false });
 
   const end = cancelled => {
     if (!g) return;
     const s = g; g = null;
+    if (S.dragRaf) { cancelAnimationFrame(S.dragRaf); S.dragRaf = 0; if (S.dragY != null) apply(S.dragY); }
+    S.dragY = null;
     if (!s.active) {
       if (s.kind === 'card' && Math.abs(S.y - target(S.mode)) > 1) moveTo(S.mode);
       return;

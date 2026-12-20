@@ -65,17 +65,38 @@ function place(it) {
   if (it.shade && deg !== it.deg) { it.deg = deg; it.shade.setAttribute('transform', `rotate(${deg})`); }
 }
 
-// A planet's drawing grows with the zoom (drawn again, sharp, at its new
-// size); its name stays the same size, just under the body.
+// A drawing grows with the zoom. At rest it is resized, so it is drawn
+// again sharp; while a pinch or a zoom animation is going, its drawn layer is
+// just scaled by the GPU (no drawing every frame), and resized when it ends.
+function sizePart(el, E, u, st) {
+  if ((camera.busy() || st.soft) && st.u) {
+    const k = u / st.u;
+    if (k !== st.k) { st.k = k; el.style.transform = Math.abs(k - 1) < 1e-4 ? '' : `scale(${k.toFixed(4)})`; }
+    return;
+  }
+  if (u === st.u && st.k === 1) return;
+  st.u = u; st.k = 1;
+  const half = E * u;
+  Object.assign(el.style, { width: `${(2 * half).toFixed(2)}px`, height: `${(2 * half).toFixed(2)}px`, left: `${(-half).toFixed(2)}px`, top: `${(-half).toFixed(2)}px`, transform: '' });
+}
+// A name stays the same size, just under the body.
 function size(it) {
   const u = camera.unitPx();
-  if (u === it.u) return;
-  it.u = u;
-  const half = it.B * u;
-  Object.assign(it.pl.style, { width: `${(2 * half).toFixed(2)}px`, height: `${(2 * half).toFixed(2)}px`, left: `${(-half).toFixed(2)}px`, top: `${(-half).toFixed(2)}px` });
-  if (it.label) it.label.style.top = `${(it.size * u + it.gap).toFixed(1)}px`;
+  sizePart(it.pl, it.B, u, it.st || (it.st = {}));
+  const top = (it.size * u + it.gap).toFixed(1);
+  if (it.label && top !== it.top) { it.top = top; it.label.style.transform = `translate(-50%, ${top}px)`; }
 }
-function follow() { for (const it of items) { size(it); place(it); } }
+
+// The sun: at the orbit's centre, through the camera.
+let sunEl = null, sunParts = [];
+function placeSun() {
+  if (!sunEl) return;
+  const v = camera.toView({ x: C, y: C }), k = camera.basePx(), u = camera.unitPx();
+  sunEl.style.transform = `translate3d(${((v.x - C) * k).toFixed(2)}px, ${((v.y - C) * k).toFixed(2)}px, 0)`;
+  for (const p of sunParts) sizePart(p.el, p.E, u, p);
+}
+
+function follow() { placeSun(); for (const it of items) { size(it); place(it); } }
 
 // Planets whose bodies could touch when passing share one speed.
 function groupSpeeds() {
@@ -192,19 +213,10 @@ function frame(now) {
   raf = requestAnimationFrame(frame);
 }
 
-// The sun's corona breathes (7 s) and follow-up sparks twinkle (2.4 s).
-let corona = null, sparks = [];
+// Follow-up sparks twinkle (2.4 s). (The sun's corona breathes by CSS.)
+let sparks = [];
 const wave = (t, period) => (1 - Math.cos(2 * Math.PI * t / period)) / 2;
-let coronaAt = -1;
 function pulse(t) {
-  // The corona is in the big drawing (rings and sun): breathing slowly, it
-  // is redrawn 10 times a second, which can't be told from 30.
-  if (corona && Math.abs(t - coronaAt) >= 0.1) {
-    coronaAt = t;
-    const u = wave(t, 7);
-    corona.setAttribute('transform', `scale(${(1 + 0.08 * u).toFixed(3)})`);
-    corona.setAttribute('fill-opacity', (1 - 0.15 * u).toFixed(3));
-  }
   if (sparks.length) {
     const u = wave(t, 2.4), k = (1 - 0.28 * u).toFixed(3), a = (20 * u).toFixed(1), o = (1 - 0.2 * u).toFixed(3);
     for (const sp of sparks) sp.el.setAttribute('transform', `translate(${sp.x} ${sp.y}) rotate(${a}) scale(${k}) translate(${-sp.x} ${-sp.y})`), sp.el.setAttribute('fill-opacity', o);
@@ -228,7 +240,8 @@ export function attach(el, { moved } = {}) {
         target, size: +a.dataset.size, B: +a.dataset.b, gap: +a.dataset.gap, r: old ? old.r : target, w: 0, nudge: 0, boost: old ? old.boost : 0, held: false };
     });
     groupSpeeds();
-    corona = el.querySelector('.corona');
+    sunEl = wrap.querySelector('.sun');
+    sunParts = sunEl ? [...sunEl.querySelectorAll('.sun-part')].map(el => ({ el, E: +el.dataset.e, soft: !!el.dataset.soft })) : [];
     sparks = [...wrap.querySelectorAll('.spark')].map(sp => { const [x, y] = sp.dataset.c.split(' ').map(Number); return { el: sp, x, y }; });
   }
   if (moved) {

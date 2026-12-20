@@ -6,13 +6,13 @@ import * as core from './core.js';
 import * as store from './store.js';
 import * as sheet from './sheet.js';
 import * as sky from './sky.js';
-import { defs as planetDefs, stars, sun, planetBody, moons, planetOf, typeFor, glowFor, SCALE, dimFor, TYPES, skyPhase } from './planets.js';
+import { defs as planetDefs, stars, sunLayers, planetBody, moons, planetOf, typeFor, glowFor, SCALE, dimFor, TYPES, skyPhase } from './planets.js';
 import * as hero from './hero.js';
 import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '2.5.1';
+const APP_VERSION = '2.6.0';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null };
 
@@ -128,8 +128,8 @@ function orbitSvg(state, rows, sparks = new Set()) {
       <span class="dot-name" aria-hidden="true">${esc(shortName(person.name))}</span>
     </a>`;
   }).join('');
-  // The rings and the sun are one drawing; each planet is a small drawing of
-  // its own, moved by the GPU (sky.js), so orbiting planets redraw nothing.
+  // The rings are one drawing; the sun and each planet are small drawings of
+  // their own, moved by the GPU (sky.js), so orbiting planets redraw nothing.
   return `<svg class="orbit" viewBox="0 0 ${SIZE} ${SIZE}" aria-hidden="true">
     ${planetDefs()}
     <g class="cam">
@@ -137,10 +137,9 @@ function orbitSvg(state, rows, sparks = new Set()) {
       <circle cx="${C}" cy="${C}" r="${RINGS.ok}" class="ring"/>
       <circle cx="${C}" cy="${C}" r="${RINGS.due}" class="ring drift"/>
       <circle cx="${C}" cy="${C}" r="0" class="orbit-hint"/>
-      ${sun(C, C, YOU_R, esc(t('you')))}
     </g>
   </svg>
-  <div class="planets" role="group" aria-label="${esc(t('orbitAria'))}">${planets}</div>`;
+  <div class="planets" role="group" aria-label="${esc(t('orbitAria'))}">${sunLayers(YOU_R, esc(t('you')))}${planets}</div>`;
 }
 
 // The line version of the orbit, for the top of a person's page.

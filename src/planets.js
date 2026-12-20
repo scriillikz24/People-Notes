@@ -216,6 +216,22 @@ export function sun(cx, cy, r, label) {
   </g>`;
 }
 
+// The sun for the orbit, as three layers (sky.js places and sizes them):
+// the wide halo, the corona (which breathes by a CSS animation of its layer,
+// so the GPU does it), and the disc. Halo and corona are soft glows: they
+// are drawn once and only ever scaled by the GPU (a sharp redraw at every
+// zoom would make the halo layer huge and gain nothing). "You" is text over it.
+export function sunLayers(r, label) {
+  const part = (E, body, soft = false) => `<svg class="sun-part"${soft ? ' data-soft="1"' : ''} data-e="${E}" viewBox="${-E} ${-E} ${2 * E} ${2 * E}" aria-hidden="true" focusable="false">${body}</svg>`;
+  const H = +(r * 7).toFixed(1), K = +(r * 2.6).toFixed(1);
+  return `<div class="sun" aria-hidden="true">
+    ${part(H, `<circle r="${H}" fill="url(#pn-halo)" class="halo"/>`, true)}
+    <div class="sun-corona">${part(K, `<circle r="${K}" fill="url(#pn-corona)" class="corona"/>`, true)}</div>
+    ${part(r + 1, `<circle r="${r}" fill="url(#pn-sun)"/>`)}
+    <span class="you">${label}</span>
+  </div>`;
+}
+
 // One planet at the origin, radius R. The caller moves it into place and
 // turns the shade layer toward the sun.
 // glow: recent talks (0–1) · dim: far from the sun (0–0.5)

@@ -59,10 +59,11 @@ See `src/camera.js`.
 
 Each planet is a small drawing of its own (an `<a>` with an inline SVG and an
 HTML name, in `.planets` over the orbit's centre), moved with a CSS transform,
-so orbiting redraws nothing: the GPU slides the layers. Only the rings and the
-sun are one big drawing, which stays still (the corona is redrawn ten times a
-second). When the zoom changes, each planet's drawing is resized and drawn
-again sharp. Planet gradients come from the `<defs>` in the orbit's SVG.
+so orbiting redraws nothing: the GPU slides the layers. The sun is three
+layers too: the halo and corona are soft glows drawn once and only scaled by
+the GPU (the corona breathes by a CSS animation of its layer), the disc is
+drawn sharp. The rings are the one big drawing, and it stays still. While a pinch or zoom animation runs, the planets' drawings are only
+scaled; when it ends, each is resized and drawn again sharp. Planet gradients come from the `<defs>` in the orbit's SVG.
 
 Beyond that, the orbit is kept cheap to draw: the stars
 are a separate layer (merged into a few paths, moved by the compositor when
