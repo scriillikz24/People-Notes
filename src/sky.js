@@ -16,6 +16,7 @@
 
 import { C, SIZE } from './orbit.js';
 import { moonPos, moonStart } from './planets.js';
+import * as camera from './camera.js';
 
 const PERIOD = 46;    // seconds per orbit at r = 60; Kepler scales the rest
 const R0 = 60;
@@ -171,6 +172,7 @@ export function attach(el, { moved } = {}) {
     if (it && moved.r > it.target) it.r = moved.r;
   }
   listen();
+  camera.attach(el);
   for (const it of items) { place(it); if (it.moons.length) placeMoons(it.moons, it.size, moonClock); }
   if (reduced()) {
     for (const it of items) { it.r = it.target; place(it); }
@@ -183,11 +185,20 @@ export function attach(el, { moved } = {}) {
 
 // Finger → orbit coordinates. From the drawn box, which includes every CSS
 // transform on the way (Safari's getScreenCTM can leave those out).
+// The camera (zoom and pan) is undone too.
 function svgPoint(e) {
-  const b = svg?.getBoundingClientRect();
-  if (!b || !b.width) return null;
-  const k = SIZE / Math.min(b.width, b.height);          // viewBox is square, centred
-  return { x: C + (e.clientX - (b.left + b.width / 2)) * k, y: C + (e.clientY - (b.top + b.height / 2)) * k };
+  const q = camera.viewPoint(e.clientX, e.clientY);
+  return q && camera.toWorld(q);
+}
+
+// A second finger turns a planet drag into a pinch of the whole orbit.
+function letGo() {
+  const s = drag; drag = null;
+  if (!s?.active) return;
+  swallowClickUntil = Date.now() + 400;
+  s.it.held = false;
+  s.it.link.classList.remove('grabbed');
+  hint(null);
 }
 
 function hint(it) {
@@ -200,6 +211,7 @@ function hint(it) {
 function listen() {
   if (listening) return;
   listening = true;
+  camera.setOnPinch(letGo);
 
   document.addEventListener('pointerdown', e => {
     drag = null;
@@ -285,7 +297,8 @@ export function planetScreen(id) {
   const k = Math.min(b.width, b.height) / SIZE;
   const a = phase.get(id);
   const px = C + it.r * Math.cos(a), py = C + it.r * Math.sin(a);
-  return { x: b.left + b.width / 2 + (px - C) * k, y: b.top + b.height / 2 + (py - C) * k, r: it.size * k,
+  const v = camera.toView({ x: px, y: py });
+  return { x: b.left + b.width / 2 + (v.x - C) * k, y: b.top + b.height / 2 + (v.y - C) * k, r: it.size * k * camera.scale(),
     light: Math.atan2(C - py, C - px) * 180 / Math.PI };
 }
 

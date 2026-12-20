@@ -117,7 +117,11 @@ function apply(y) {
   // One after the other, so the two never show at once.
   const tuck = clamp((y - S.yPeek) / Math.max(1, S.yMin - S.yPeek));   // 0 drawer, 1 tucked away
   S.peek.style.opacity = Math.min(clamp(1 - p / 0.2), clamp(1 - tuck * 1.6)).toFixed(3);
-  if (S.orbit) S.orbit.style.transform = `translate3d(0, ${(tuck * (S.peekH - S.minH) / 2).toFixed(2)}px, 0)`;
+  if (S.orbit) {
+    const shift = tuck * (S.peekH - S.minH) / 2;
+    S.orbit.style.transform = `translate3d(0, ${shift.toFixed(2)}px, 0)`;
+    S.orbit.style.setProperty('--tuck', `${shift.toFixed(2)}px`);
+  }
   hooks.onProgress(p, S.fullId);
   S.full.style.opacity = clamp((p - 0.2) / 0.38).toFixed(3);
 }

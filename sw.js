@@ -1,5 +1,5 @@
 // Offline cache. Bump VERSION on every release so phones pick up new files.
-const VERSION = 'people-notes-2.1.0';
+const VERSION = 'people-notes-2.2.0';
 const FONTS = ['caveat-latin-500-normal', 'caveat-latin-ext-500-normal', 'caveat-latin-700-normal', 'caveat-latin-ext-700-normal',
   'lora-latin-400-normal', 'lora-latin-ext-400-normal', 'lora-latin-400-italic', 'lora-latin-ext-400-italic',
   'lora-latin-600-normal', 'lora-latin-ext-600-normal',
@@ -8,7 +8,7 @@ const FONTS = ['caveat-latin-500-normal', 'caveat-latin-ext-500-normal', 'caveat
   'caveat-cyrillic-500-normal', 'caveat-cyrillic-700-normal', 'lora-cyrillic-400-normal', 'lora-cyrillic-400-italic', 'lora-cyrillic-600-normal'
 ].map(f => `./fonts/${f}.woff2`);
 const FILES = ['./', './index.html', './manifest.webmanifest', './src/app.js', './src/app.css', './src/fonts.css',
-  './src/core.js', './src/store.js', './src/orbit.js', './src/i18n.js', './src/sheet.js', './src/planets.js', './src/sky.js', './src/hero.js',
+  './src/core.js', './src/store.js', './src/orbit.js', './src/i18n.js', './src/sheet.js', './src/planets.js', './src/sky.js', './src/camera.js', './src/hero.js',
   './img/grain.png', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', ...FONTS];
 
 // Each file is fetched fresh: `cache: 'reload'` skips the phone's HTTP cache

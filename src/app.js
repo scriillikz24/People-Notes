@@ -12,7 +12,7 @@ import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.2.0';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null };
 
@@ -49,6 +49,7 @@ darkMode.addEventListener?.('change', applyTheme);
 setInterval(applySky, 5 * 60 * 1000);
 
 const icon = {
+  fit: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="2.2"/></svg>',
   plus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
   back: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
   next: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
@@ -127,12 +128,14 @@ function orbitSvg(state, rows, sparks = new Set()) {
   return `<svg class="orbit" viewBox="0 0 ${SIZE} ${SIZE}" role="group" aria-label="${esc(t('orbitAria'))}">
     ${planetDefs()}
     ${stars(SIZE)}
-    <circle cx="${C}" cy="${C}" r="${RINGS.close}" class="ring"/>
-    <circle cx="${C}" cy="${C}" r="${RINGS.ok}" class="ring"/>
-    <circle cx="${C}" cy="${C}" r="${RINGS.due}" class="ring drift"/>
-    <circle cx="${C}" cy="${C}" r="0" class="orbit-hint"/>
-    ${sun(C, C, YOU_R, esc(t('you')))}
-    ${planets}
+    <g class="cam">
+      <circle cx="${C}" cy="${C}" r="${RINGS.close}" class="ring"/>
+      <circle cx="${C}" cy="${C}" r="${RINGS.ok}" class="ring"/>
+      <circle cx="${C}" cy="${C}" r="${RINGS.due}" class="ring drift"/>
+      <circle cx="${C}" cy="${C}" r="0" class="orbit-hint"/>
+      ${sun(C, C, YOU_R, esc(t('you')))}
+      ${planets}
+    </g>
   </svg>`;
 }
 
@@ -206,7 +209,8 @@ function baseView(state, rows) {
     </header>
     <h1 class="title">${headline(rows, fus)}</h1>
     ${toastHtml()}${nudge}
-    <div class="orbit-wrap">${orbitSvg(state, rows, new Set(fus.map(f => f.person.id)))}</div>`;
+    <div class="orbit-wrap">${orbitSvg(state, rows, new Set(fus.map(f => f.person.id)))}
+      <button type="button" class="icon-btn cam-reset" aria-label="${esc(t('showAll'))}">${icon.fit}</button></div>`;
 }
 
 // The card resting low: today's person (or how to start).

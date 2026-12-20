@@ -43,6 +43,16 @@ neighbour on the same orbit along. A tap still opens the page. The motion pauses
 open or the app is in the background, and stops with Reduce Motion
 (`src/planets.js` draws, `src/sky.js` moves).
 
+## Moving around the orbit
+
+The orbit works like a map: pinch to zoom (up to 3×, about the point between
+your fingers), drag empty sky to pan (it glides on and springs back at the
+edges), double-tap to zoom in on a spot or back out. Names stay the same size
+and orbit lines stay thin; the stars move less than the planets. Dragging a
+planet around its orbit and tapping it still work at any zoom. The button in
+the corner (shown only when zoomed or moved) brings everyone back into view.
+See `src/camera.js`.
+
 ## Welcome
 
 The first time the app opens, a welcome sheet introduces it the way Apple's

@@ -161,6 +161,7 @@ const en = {
   // orbit
   you: 'You',
   orbitAria: 'Your people. The further out, the longer since you talked.',
+  showAll: 'Show everyone',
   sinceTalked: ({ n }) => `${formatSince(n, 'en')} since you talked`,
   followAria: ', something to follow up',
   ringClose: 'close', ringOk: 'ok', ringDue: 'due',
@@ -347,6 +348,7 @@ const ru = {
   snoozed: ({ day }) => `Хорошо, напомню ${day}.`,
   you: 'Я',
   orbitAria: 'Твои люди. Чем дальше от центра, тем дольше вы не говорили.',
+  showAll: 'Показать всех',
   sinceTalked: ({ n }) => n <= 1 ? `последний разговор ${formatSince(n, 'ru')}` : `последний разговор ${duration(n, 'ru')} назад`,
   followAria: ', есть о чём спросить',
   ringClose: 'рядом', ringOk: 'норма', ringDue: 'пора',
