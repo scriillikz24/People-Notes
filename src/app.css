@@ -502,4 +502,6 @@ button.cell:active, label.cell:active { background: var(--press); }
 .card.moving .glass-btn, .card.moving .glass-bar { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .card.moving .glass-bar, .card.moving .glass-btn:not(.tinted) { background: linear-gradient(180deg, rgba(255,255,255,.3), rgba(255,255,255,0) 55%), var(--glass-solid); }
 /* …and the orbit's glass edge goes while the orbit recedes. */
+/* Under the dimming, the orbit's buttons stop blurring while it recedes. */
+.base.receding .icon-btn, .base.receding .glass-chip, .base.receding .toast { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .base.receding .edge-glass { opacity: 0; visibility: hidden; transition: opacity .15s, visibility 0s .15s; }

@@ -147,7 +147,8 @@ function apply(y) {
     S.orbit.style.transform = `translate3d(0, ${shift.toFixed(2)}px, 0)`;
   }
   hooks.onProgress(p, S.fullId, y - S.yFull);
-  S.full.style.opacity = clamp((p - 0.2) / 0.38).toFixed(3);
+  // Never quite 0: a layer that is fully transparent may not be drawn ahead.
+  S.full.style.opacity = Math.max(0.002, clamp((p - 0.2) / 0.38)).toFixed(3);
 }
 
 function settleFlags() {
@@ -170,6 +171,16 @@ function moveTo(mode, v0 = 0) {
   const to = target(mode);
   moving(true);
   S.stop = spring(S.y, to, v0, apply, () => { S.stop = null; moving(false); settleFlags(); });
+}
+
+// Put a person's page in place before it opens (it is hidden while the
+// drawer rests), so the opening only has to move it: nothing is built or
+// drawn for the first time mid-animation.
+export function prefill(id) {
+  if (!S.mounted || !id || S.mode === 'full' || S.stop || g) return;
+  const html = hooks.fullFor(id);
+  if (!html || (html === S.fullHtml && id === S.fullId)) return;
+  S.full.innerHTML = html; S.fullHtml = html; S.fullId = id; S.full.scrollTop = 0;
 }
 
 // Called by the app on every render of the orbit or a person's page.

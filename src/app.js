@@ -12,7 +12,7 @@ import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '2.4.0';
+const APP_VERSION = '2.4.1';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null };
 
@@ -607,6 +607,8 @@ function render({ force = false } = {}) {
     sky.attach(app.querySelector('.base .orbit'), { moved: ui.move });
     sky.attachHero(app.querySelector('.full .hero-planet'));
     sheet.setModal(card ? { key: location.hash, ...card } : null, { force });
+    // Today's person's page waits, ready, under the drawer.
+    if (!r.person && peek.id) prefillSoon(peek.id);
   } catch (err) {
     if (!(err instanceof store.StoreError)) throw err;
     sheet.destroy();
@@ -619,6 +621,18 @@ function render({ force = false } = {}) {
     navigator.storage.persisted().then(ok => { persist.textContent = ok ? t('persistOk') : t('persistTip'); }).catch(() => {});
   }
 }
+
+let prefillTimer = 0;
+function prefillSoon(id) {
+  clearTimeout(prefillTimer);
+  prefillTimer = setTimeout(() => sheet.prefill(id), 400);
+}
+// A finger on a planet: build that person's page while the tap finishes.
+document.addEventListener('pointerdown', e => {
+  const a = e.target.closest?.('.orbit .planet');
+  const id = a?.getAttribute('href')?.slice(3);
+  if (id) { clearTimeout(prefillTimer); sheet.prefill(id); }
+}, { passive: true });
 
 function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
 

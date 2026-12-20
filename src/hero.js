@@ -13,7 +13,6 @@ import * as sheet from './sheet.js';
 let fly = null;      // { id, el, shade }
 
 const lerp = (a, b, t) => a + (b - a) * t;
-const lerpAngle = (a, b, t) => a + ((((b - a) % 360) + 540) % 360 - 180) * t;
 const HEADER_LIGHT = -135;   // the page lights its planet from the upper left
 
 // Everything is measured once when the flight starts; after that each frame
@@ -34,8 +33,6 @@ export function progress(p, id, cardDy = 0) {
   const x = lerp(from.x, to.x, p), y = lerp(from.y, to.y, p);
   const s = lerp(from.r, to.r, p) / fly.R;       // the copy is 160×108 px at scale 1
   fly.el.style.transform = `translate3d(${(x - 80 * s).toFixed(2)}px, ${(y - 54 * s).toFixed(2)}px, 0) scale(${s.toFixed(4)})`;
-  const deg = Math.round(lerpAngle(fly.from.light, HEADER_LIGHT, p));
-  if (deg !== fly.deg) { fly.deg = deg; fly.shade?.setAttribute('transform', `rotate(${deg})`); }
 }
 
 function takeOff(id, header, p, cardDy) {
@@ -54,7 +51,11 @@ function takeOff(id, header, p, cardDy) {
   el.removeAttribute('data-id');
   el.setAttribute('class', 'hero-fly');
   document.body.appendChild(el);
-  fly = { id, el, shade: el.querySelector('.shade'), origin, from, to, R, deg: null };
+  // The light is set once (the page's, from the upper left): changing it as
+  // it flies would redraw the planet every frame; on a small orbit planet
+  // the switch can't be seen.
+  el.querySelector('.shade')?.setAttribute('transform', `rotate(${HEADER_LIGHT})`);
+  fly = { id, el, origin, from, to, R };
   header.classList.add('away');
   sky.hide(id, true);
   return true;
