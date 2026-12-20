@@ -163,18 +163,25 @@ a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none
 @keyframes corona { 50% { transform: scale(1.08); opacity: .85; } }
 /* On the orbit, sky.js breathes the corona and twinkles the sparks in step
    with the planets, so the orbit is drawn once per frame, not three times. */
-.orbit .corona, .orbit .spark { animation: none; }
+.orbit .corona, .planets .spark { animation: none; }
 .tw { animation: twinkle-star 4s ease-in-out infinite; }
 .tw1 { animation-delay: -1.3s; } .tw2 { animation-delay: -2.6s; }
 @keyframes twinkle-star { 50% { opacity: .08; } }
 .planet .hit { fill: transparent; }
 .planet .body { transition: transform .15s; }
 .planet:active .body { transform: scale(.88); }
-.dot-name { font-family: var(--hand); font-size: 18px; font-weight: 500; fill: var(--star-2); paint-order: stroke; stroke: rgba(11,16,32,.85); stroke-width: 3px; stroke-linejoin: round; }
-.planet.far .dot-name { fill: #F7C29B; }
+/* Planets: each a small layer over the orbit's centre, placed by sky.js. */
+.planets { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+.planet { position: absolute; left: 0; top: 0; display: block; will-change: transform; pointer-events: auto; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+.planet .pl { position: absolute; overflow: visible; pointer-events: none; }
+.planet .hit { pointer-events: all; }
+.dot-name { position: absolute; left: 0; top: 0; transform: translateX(-50%); white-space: nowrap; line-height: 1;
+  font-family: var(--hand); font-size: 18px; font-weight: 500; color: var(--star-2);
+  text-shadow: 0 0 1.5px rgba(11,16,32,.95), 0 0 3px rgba(11,16,32,.85), 0 1px 2px rgba(11,16,32,.7); }
+.planet.far .dot-name { color: #F7C29B; }
 /* The orbit never scrolls: touches on it belong to the planets. (Set on the
    svg itself: browsers ignore touch-action on shapes inside it.) */
-.orbit { touch-action: none; }
+.orbit, .planet { touch-action: none; }
 .planet.grabbed .body, .planet.grabbed:active .body { transform: scale(1.2); transition: transform .25s var(--ease); }
 .orbit-hint { fill: none; stroke: #FFD9A0; stroke-width: 1.5; opacity: 0; transition: opacity .25s; pointer-events: none; }
 .orbit-hint.on { opacity: .55; }
@@ -197,7 +204,7 @@ a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none
 .hero-planet { width: 200px; height: 135px; overflow: visible; display: block; }
 .hero-planet.away { visibility: hidden; }
 .hero-fly { position: fixed; left: 0; top: 0; width: 160px; height: 108px; z-index: 40; transform-origin: 0 0; pointer-events: none; overflow: visible; will-change: transform; }
-.pl.flying { visibility: hidden; }
+.planet.flying { visibility: hidden; }
 .page-head { display: flex; justify-content: center; }
 .page-head .name { margin: 0; font-size: 44px; line-height: 1; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
 .page-meta { margin: -8px 0 0; font-size: 15px; color: var(--label-2); text-align: center; }

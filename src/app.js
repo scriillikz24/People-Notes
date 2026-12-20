@@ -12,7 +12,7 @@ import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '2.4.1';
+const APP_VERSION = '2.5.0';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null };
 
@@ -116,16 +116,22 @@ function orbitSvg(state, rows, sparks = new Set()) {
       + (sparks.has(person.id) ? t('followAria') : '');
     const spark = sparks.has(person.id)
       ? `<path class="spark" data-c="${(R * 0.8).toFixed(1)} ${(-R * 0.8 - 2).toFixed(1)}" d="${sparkPath(+(R * 0.8).toFixed(1), +(-R * 0.8 - 2).toFixed(1), 7)}"/>` : '';
-    return `<a href="#/p/${esc(person.id)}" class="planet${far ? ' far' : ''}" aria-label="${esc(person.name)}, ${when}">
-      <g class="pl" data-id="${esc(person.id)}" data-r="${p.r.toFixed(2)}" data-a="${p.a.toFixed(4)}" data-size="${R.toFixed(2)}" transform="translate(${C} ${C})">
+    // Room for the glow, moons, rings and spark around the body.
+    const B = Math.ceil(Math.max(R * 2.3, R * 1.7 + 4, R * 1.1 + 9, R + 8, 22) + 2);
+    const gap = (type === 'saturn' ? 19 : 16) - 15;      // name's top, below the body
+    return `<a href="#/p/${esc(person.id)}" class="planet${far ? ' far' : ''}" aria-label="${esc(person.name)}, ${when}"
+        data-id="${esc(person.id)}" data-r="${p.r.toFixed(2)}" data-a="${p.a.toFixed(4)}" data-size="${R.toFixed(2)}" data-b="${B}" data-gap="${gap}">
+      <svg class="pl" viewBox="${-B} ${-B} ${2 * B} ${2 * B}" aria-hidden="true" focusable="false">
         <circle r="${Math.max(R + 8, 22)}" class="hit"/>
         <g class="body">${planetBody(type, R, { dim: dimFor(status.ratio), glow: look.glow })}${moons(look.moons, R)}</g>
         ${spark}
-        <text y="${(R + (type === 'saturn' ? 19 : 16)).toFixed(1)}" text-anchor="middle" class="dot-name">${esc(shortName(person.name))}</text>
-      </g>
+      </svg>
+      <span class="dot-name" aria-hidden="true">${esc(shortName(person.name))}</span>
     </a>`;
   }).join('');
-  return `<svg class="orbit" viewBox="0 0 ${SIZE} ${SIZE}" role="group" aria-label="${esc(t('orbitAria'))}">
+  // The rings and the sun are one drawing; each planet is a small drawing of
+  // its own, moved by the GPU (sky.js), so orbiting planets redraw nothing.
+  return `<svg class="orbit" viewBox="0 0 ${SIZE} ${SIZE}" aria-hidden="true">
     ${planetDefs()}
     <g class="cam">
       <circle cx="${C}" cy="${C}" r="${RINGS.close}" class="ring"/>
@@ -133,9 +139,9 @@ function orbitSvg(state, rows, sparks = new Set()) {
       <circle cx="${C}" cy="${C}" r="${RINGS.due}" class="ring drift"/>
       <circle cx="${C}" cy="${C}" r="0" class="orbit-hint"/>
       ${sun(C, C, YOU_R, esc(t('you')))}
-      ${planets}
     </g>
-  </svg>`;
+  </svg>
+  <div class="planets" role="group" aria-label="${esc(t('orbitAria'))}">${planets}</div>`;
 }
 
 // The line version of the orbit, for the top of a person's page.
@@ -629,7 +635,7 @@ function prefillSoon(id) {
 }
 // A finger on a planet: build that person's page while the tap finishes.
 document.addEventListener('pointerdown', e => {
-  const a = e.target.closest?.('.orbit .planet');
+  const a = e.target.closest?.('.planets .planet');
   const id = a?.getAttribute('href')?.slice(3);
   if (id) { clearTimeout(prefillTimer); sheet.prefill(id); }
 }, { passive: true });

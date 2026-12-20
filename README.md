@@ -58,7 +58,14 @@ See `src/camera.js`.
 
 ## Keeping it smooth
 
-The orbit is redrawn as planets move, so it is kept cheap to draw: the stars
+Each planet is a small drawing of its own (an `<a>` with an inline SVG and an
+HTML name, in `.planets` over the orbit's centre), moved with a CSS transform,
+so orbiting redraws nothing: the GPU slides the layers. Only the rings and the
+sun are one big drawing, which stays still (the corona is redrawn ten times a
+second). When the zoom changes, each planet's drawing is resized and drawn
+again sharp. Planet gradients come from the `<defs>` in the orbit's SVG.
+
+Beyond that, the orbit is kept cheap to draw: the stars
 are a separate layer (merged into a few paths, moved by the compositor when
 panning, twinkling by layer opacity), no SVG element uses `opacity` (it costs
 a compositing node per element; `fill-opacity` and `visibility` don't), the

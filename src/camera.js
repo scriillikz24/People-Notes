@@ -47,10 +47,22 @@ export function viewPoint(x, y) {
   return { x: C + (x - (b.left + b.width / 2)) * k, y: C + (y - (b.top + b.height / 2)) * k };
 }
 
+export function screenOf(v) {
+  const b = svg?.getBoundingClientRect();
+  if (!b || !b.width) return null;
+  const k = Math.min(b.width, b.height) / SIZE;
+  return { x: b.left + b.width / 2 + (v.x - C) * k, y: b.top + b.height / 2 + (v.y - C) * k, k };
+}
+
 // Where a view point is in the orbit, and back.
 export const toWorld = q => ({ x: C + (q.x - C - cam.tx) / cam.s, y: C + (q.y - C - cam.ty) / cam.s });
 export const toView = p => ({ x: C + (p.x - C) * cam.s + cam.tx, y: C + (p.y - C) * cam.s + cam.ty });
 export const scale = () => cam.s;
+// Screen px per orbit unit at the current zoom (for skipping invisible moves).
+export const unitPx = () => px * cam.s;
+export const basePx = () => px;
+let onMove = () => {};
+export function setOnMove(fn) { onMove = fn; }
 export const busy = () => !!(pinch || pan?.active || anim);
 
 // ---------- drawing ----------
@@ -73,6 +85,7 @@ function apply() {
   }
   const zoomed = s > 1.02 || Math.hypot(tx, ty) > 2;
   wrap?.classList.toggle('zoomed', zoomed);
+  onMove();                                          // the planets follow (sky.js)
   base?.classList.toggle('cam-zoomed', zoomed);      // the glass edge is only needed then
 }
 
@@ -85,8 +98,8 @@ export function attach(el) {
     wrap = el.closest('.orbit-wrap');
     sky = wrap?.querySelector('.stars');
     base = wrap?.closest('.base');
-    labels = [...el.querySelectorAll('.dot-name, .you')].map(t => {
-      const R = +(t.closest('.pl')?.dataset.size || 0);
+    labels = [...el.querySelectorAll('.you')].map(t => {
+      const R = 0;
       if (!t.dataset.y) t.dataset.y = t.getAttribute('y');
       return { el: t, R, gap: +t.dataset.y - R };
     });
@@ -152,7 +165,8 @@ export function reset() { animate({ s: 1, tx: 0, ty: 0 }); }
 
 // ---------- gestures ----------
 
-const inSvg = e => svg && e.target.closest?.('.orbit') === svg;
+// On the orbit: its drawing, or a planet on it.
+const inSvg = e => !!svg && (e.target.closest?.('.orbit') === svg || (!!e.target.closest?.('.planets') && !!wrap?.contains(e.target)));
 const mid = () => { const [a, b] = [...ptrs.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
 
 function startPinch() {
