@@ -49,8 +49,7 @@ The orbit works like a map: pinch to zoom (up to 3×, about the point between
 your fingers), drag empty sky to pan (it glides on and springs back at the
 edges), double-tap to zoom in on a spot or back out. Names stay the same size
 and orbit lines stay thin; the stars move less than the planets. Dragging a
-planet around its orbit and tapping it still work at any zoom. The button in
-the corner (shown only when zoomed or moved) brings everyone back into view.
+planet around its orbit and tapping it still work at any zoom.
 What passes under the headline goes behind Liquid Glass: it blurs more and
 more towards the top (three frosted layers) and dims a little, like the
 scroll edge under bars in iOS 26.

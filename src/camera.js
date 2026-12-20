@@ -290,7 +290,6 @@ function listen() {
 
   // A pan or pinch that ends on a planet must not open its page.
   document.addEventListener('click', e => {
-    if (e.target.closest?.('.cam-reset')) { e.preventDefault(); reset(); return; }
     if (Date.now() < swallowUntil && e.target.closest?.('.planet')) { e.preventDefault(); e.stopPropagation(); }
   }, true);
 }
