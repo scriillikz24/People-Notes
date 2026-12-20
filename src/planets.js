@@ -109,19 +109,19 @@ export function defs() {
         <path d="M0.62,-0.28C0.76,-0.34 0.9,-0.22 0.94,-0.05C0.96,0.1 0.86,0.16 0.76,0.1C0.66,0.04 0.6,-0.12 0.62,-0.28Z" fill="url(#pn-land)"/>
         <ellipse cx="0" cy="-1" rx="0.8" ry="0.3" fill="url(#pn-soft-ice)"/>
         <ellipse cx="0" cy="1.02" rx="0.7" ry="0.26" fill="url(#pn-soft-ice)"/>
-        <ellipse cx="-0.3" cy="-0.1" rx="0.5" ry="0.1" transform="rotate(-8 -0.3 -0.1)" fill="url(#pn-soft-cloud)" opacity="0.8"/>
-        <ellipse cx="0.42" cy="-0.16" rx="0.36" ry="0.08" transform="rotate(6 0.42 -0.16)" fill="url(#pn-soft-cloud)" opacity="0.75"/>
-        <ellipse cx="0.05" cy="0.42" rx="0.55" ry="0.09" transform="rotate(-5 0.05 0.42)" fill="url(#pn-soft-cloud)" opacity="0.7"/>
-        <ellipse cx="-0.05" cy="-0.68" rx="0.45" ry="0.08" fill="url(#pn-soft-cloud)" opacity="0.6"/>
-        <ellipse cx="0.58" cy="-0.44" rx="0.13" ry="0.11" fill="url(#pn-soft-cloud)" opacity="0.85"/>
+        <ellipse cx="-0.3" cy="-0.1" rx="0.5" ry="0.1" transform="rotate(-8 -0.3 -0.1)" fill="url(#pn-soft-cloud)" fill-opacity="0.8"/>
+        <ellipse cx="0.42" cy="-0.16" rx="0.36" ry="0.08" transform="rotate(6 0.42 -0.16)" fill="url(#pn-soft-cloud)" fill-opacity="0.75"/>
+        <ellipse cx="0.05" cy="0.42" rx="0.55" ry="0.09" transform="rotate(-5 0.05 0.42)" fill="url(#pn-soft-cloud)" fill-opacity="0.7"/>
+        <ellipse cx="-0.05" cy="-0.68" rx="0.45" ry="0.08" fill="url(#pn-soft-cloud)" fill-opacity="0.6"/>
+        <ellipse cx="0.58" cy="-0.44" rx="0.13" ry="0.11" fill="url(#pn-soft-cloud)" fill-opacity="0.85"/>
       </g>
     </g>
     <g id="pn-mars">
       <circle r="1" fill="url(#pn-g-mars)"/>
       <g clip-path="url(#pn-unit)">
         <ellipse cx="0.3" cy="-0.2" rx="0.34" ry="0.42" transform="rotate(15 0.3 -0.2)" fill="url(#pn-soft-mars-dark)"/>
-        <ellipse cx="-0.45" cy="-0.25" rx="0.2" ry="0.14" fill="url(#pn-soft-mars-dark)" opacity="0.7"/>
-        <ellipse cx="-0.05" cy="0.45" rx="0.8" ry="0.16" transform="rotate(-6 -0.05 0.45)" fill="url(#pn-soft-mars-dark)" opacity="0.6"/>
+        <ellipse cx="-0.45" cy="-0.25" rx="0.2" ry="0.14" fill="url(#pn-soft-mars-dark)" fill-opacity="0.7"/>
+        <ellipse cx="-0.05" cy="0.45" rx="0.8" ry="0.16" transform="rotate(-6 -0.05 0.45)" fill="url(#pn-soft-mars-dark)" fill-opacity="0.6"/>
         <ellipse cx="-0.42" cy="0.14" rx="0.3" ry="0.035" transform="rotate(-28 -0.42 0.14)" fill="url(#pn-soft-mars-dark)"/>
         <circle cx="-0.36" cy="-0.58" r="0.09" fill="url(#pn-soft-mars-crater)"/><circle cx="0.62" cy="0.36" r="0.07" fill="url(#pn-soft-mars-crater)"/>
         <circle cx="-0.1" cy="0.68" r="0.06" fill="url(#pn-soft-mars-crater)"/>
@@ -135,18 +135,18 @@ export function defs() {
         <ellipse cx="0.32" cy="0.34" rx="0.21" ry="0.11" transform="rotate(-10 0.32 0.34)" fill="url(#pn-soft-grs)"/>
         <ellipse cx="-0.4" cy="0.56" rx="0.09" ry="0.05" transform="rotate(-10 -0.4 0.56)" fill="url(#pn-soft-storm)"/>
         <ellipse cx="-0.12" cy="0.6" rx="0.07" ry="0.04" transform="rotate(-10 -0.12 0.6)" fill="url(#pn-soft-storm)"/>
-        <ellipse cx="-0.5" cy="-0.36" rx="0.08" ry="0.04" transform="rotate(-10 -0.5 -0.36)" fill="url(#pn-soft-storm)" opacity="0.8"/>
+        <ellipse cx="-0.5" cy="-0.36" rx="0.08" ry="0.04" transform="rotate(-10 -0.5 -0.36)" fill="url(#pn-soft-storm)" fill-opacity="0.8"/>
       </g>
     </g>
     <g id="pn-saturn">
       <g transform="rotate(-20)">
         <path d="${ring(1.86, 0.446, 1.3, 0.312)}" fill="url(#pn-ring-b)" fill-rule="evenodd"/>
-        <path d="${ring(2.28, 0.547, 1.95, 0.468)}" fill="url(#pn-ring-a)" fill-rule="evenodd" opacity="0.9"/>
+        <path d="${ring(2.28, 0.547, 1.95, 0.468)}" fill="url(#pn-ring-a)" fill-rule="evenodd" fill-opacity="0.9"/>
       </g>
       <circle r="1" fill="url(#pn-g-saturn)"/>
       <g transform="rotate(-20)" clip-path="url(#pn-lower)">
         <path d="${ring(1.86, 0.446, 1.3, 0.312)}" fill="url(#pn-ring-b)" fill-rule="evenodd"/>
-        <path d="${ring(2.28, 0.547, 1.95, 0.468)}" fill="url(#pn-ring-a)" fill-rule="evenodd" opacity="0.9"/>
+        <path d="${ring(2.28, 0.547, 1.95, 0.468)}" fill="url(#pn-ring-a)" fill-rule="evenodd" fill-opacity="0.9"/>
       </g>
     </g>
     <g id="pn-neptune">
@@ -155,16 +155,16 @@ export function defs() {
         <rect x="-1" y="-1" width="2" height="2" fill="url(#pn-nep-bands)"/>
         <ellipse cx="-0.26" cy="0.1" rx="0.2" ry="0.1" fill="url(#pn-soft-nep-spot)"/>
         <ellipse cx="-0.24" cy="-0.04" rx="0.18" ry="0.04" fill="url(#pn-soft-nep-cloud)"/>
-        <ellipse cx="0.45" cy="-0.52" rx="0.24" ry="0.04" fill="url(#pn-soft-nep-cloud)" opacity="0.8"/>
+        <ellipse cx="0.45" cy="-0.52" rx="0.24" ry="0.04" fill="url(#pn-soft-nep-cloud)" fill-opacity="0.8"/>
       </g>
     </g>
     <g id="pn-uranus">
-      <g transform="rotate(78)"><ellipse rx="1.62" ry="0.34" fill="none" stroke="#E6F8FA" stroke-width="0.05" opacity="0.55"/></g>
+      <g transform="rotate(78)"><ellipse rx="1.62" ry="0.34" fill="none" stroke="#E6F8FA" stroke-width="0.05" stroke-opacity="0.55"/></g>
       <circle r="1" fill="url(#pn-g-uranus)"/>
       <g clip-path="url(#pn-unit)">
         <circle cx="-0.36" cy="-0.14" r="0.62" fill="url(#pn-soft-ura-haze)"/>
       </g>
-      <g transform="rotate(78)" clip-path="url(#pn-lower)"><ellipse rx="1.62" ry="0.34" fill="none" stroke="#E6F8FA" stroke-width="0.05" opacity="0.55"/></g>
+      <g transform="rotate(78)" clip-path="url(#pn-lower)"><ellipse rx="1.62" ry="0.34" fill="none" stroke="#E6F8FA" stroke-width="0.05" stroke-opacity="0.55"/></g>
     </g>
     <g id="pn-venus">
       <circle r="1" fill="url(#pn-g-venus)"/>
@@ -181,7 +181,10 @@ export function defs() {
   </defs>`;
 }
 
-// A fixed sky of faint stars (seeded, so it is the same every time).
+// A fixed sky of faint stars (seeded, so it is the same every time), as its
+// own layer behind the orbit: the planets move every frame, the stars never
+// need drawing again. A few twinkle; they sit on three small layers of
+// their own whose opacity is animated, which costs no drawing either.
 // pad: also cover this much around the square (for a sky you can pan over),
 // at the same density.
 export function stars(size, count = 70, pad = 0) {
@@ -189,14 +192,18 @@ export function stars(size, count = 70, pad = 0) {
   const rnd = () => ((s = Math.imul(s, 1103515245) + 12345 >>> 0) / 4294967296);
   const span = size + 2 * pad;
   count = Math.round(count * (span / size) ** 2);
-  let out = '';
+  // Hundreds of separate circles are slow for the browser to handle every
+  // frame, so stars of about the same brightness are one path.
+  const BRIGHT = [0.3, 0.45, 0.6, 0.75];
+  const layers = [0, 1, 2, 3].map(() => BRIGHT.map(() => ''));
   for (let i = 0; i < count; i++) {
-    const x = (rnd() * span - pad).toFixed(1), y = (rnd() * span - pad).toFixed(1);
-    const r = (0.35 + rnd() * 0.75).toFixed(2), o = (0.25 + rnd() * 0.55).toFixed(2);
-    const tw = i % 7 === 0 ? ` class="tw tw${i % 3}"` : '';
-    out += `<circle cx="${x}" cy="${y}" r="${r}" fill="#E8ECF7" opacity="${o}"${tw}/>`;
+    const x = rnd() * span - pad, y = rnd() * span - pad;
+    const r = 0.35 + rnd() * 0.75, o = 0.25 + rnd() * 0.55;
+    const b = Math.min(3, Math.floor((o - 0.25) / 0.1375));
+    layers[i % 23 === 0 ? 1 + i % 3 : 0][b] += `M${(x - r).toFixed(1)} ${y.toFixed(1)}a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(2 * r).toFixed(2)} 0a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(-2 * r).toFixed(2)} 0`;
   }
-  return `<g class="stars" aria-hidden="true">${out}</g>`;
+  const svg = (paths, cls) => `<svg${cls} viewBox="0 0 ${size} ${size}" fill="#E8ECF7">${paths.map((d, b) => d ? `<path d="${d}" fill-opacity="${BRIGHT[b]}"/>` : '').join('')}</svg>`;
+  return `<div class="stars" aria-hidden="true">${svg(layers[0], '')}${[1, 2, 3].map(k => svg(layers[k], ` class="tw tw${k - 1}"`)).join('')}</div>`;
 }
 
 // The sun: you, at the centre.
@@ -221,15 +228,15 @@ const RIM = { earth: 'blue', neptune: 'blue', uranus: 'blue', venus: 'warm', jup
 export function planetBody(type, R, { dim = 0, glow = 0 } = {}) {
   const r = R.toFixed(2), k = n => (R * n).toFixed(2);
   const rim = RIM[type] ? `<circle r="${k(0.97)}" fill="none" stroke="url(#pn-rim-${RIM[type]})" stroke-width="${k(0.07)}"/>` : '';
-  return `${glow > 0 ? `<circle class="glow" r="${k(1.6)}" fill="url(#pn-glow-${type})" opacity="${glow}"/>` : ''}
+  return `${glow > 0 ? `<circle class="glow" r="${k(1.6)}" fill="url(#pn-glow-${type})" fill-opacity="${glow}"/>` : ''}
     <g transform="scale(${r})"><use href="#pn-${type}"/></g>
     <circle r="${r}" fill="url(#pn-limb)"/>
     <g class="shade"><circle r="${r}" fill="url(#pn-shade)"/>
       <circle r="${k(0.95)}" fill="none" stroke="url(#pn-bounce)" stroke-width="${k(0.09)}"/>
-      <ellipse cx="${k(0.34)}" cy="${k(-0.08)}" rx="${k(0.5)}" ry="${k(0.36)}" fill="url(#pn-spec)" opacity="0.55"/>
-      <ellipse cx="${k(0.46)}" cy="${k(-0.06)}" rx="${k(0.16)}" ry="${k(0.1)}" fill="url(#pn-spec)" opacity="0.7"/>
+      <ellipse cx="${k(0.34)}" cy="${k(-0.08)}" rx="${k(0.5)}" ry="${k(0.36)}" fill="url(#pn-spec)" fill-opacity="0.55"/>
+      <ellipse cx="${k(0.46)}" cy="${k(-0.06)}" rx="${k(0.16)}" ry="${k(0.1)}" fill="url(#pn-spec)" fill-opacity="0.7"/>
       ${rim}</g>
-    ${dim > 0 ? `<circle r="${r}" fill="#05070F" opacity="${dim.toFixed(2)}"/>` : ''}`;
+    ${dim > 0 ? `<circle r="${r}" fill="#05070F" fill-opacity="${dim.toFixed(2)}"/>` : ''}`;
 }
 
 // Where moon k of n is at angle phi: a tilted circle around the planet.
@@ -248,7 +255,7 @@ export function moons(list, R) {
   if (!list.length) return '';
   return `<g class="moons">${list.slice(0, 3).map((m, k, all) => {
     const p = moonPos(R, moonStart(k, all.length));
-    return `<circle class="moon${m.gold ? ' gold' : ''}" r="${moonSize(R).toFixed(2)}" cx="${p.x.toFixed(2)}" cy="${p.y.toFixed(2)}" data-k="${k}" data-n="${all.length}"${p.behind ? ' opacity="0"' : ''}/>`;
+    return `<circle class="moon${m.gold ? ' gold' : ''}" r="${moonSize(R).toFixed(2)}" cx="${p.x.toFixed(2)}" cy="${p.y.toFixed(2)}" data-k="${k}" data-n="${all.length}"${p.behind ? ' visibility="hidden"' : ''}/>`;
   }).join('')}</g>`;
 }
 

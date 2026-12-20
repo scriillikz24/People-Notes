@@ -56,6 +56,16 @@ more towards the top (three frosted layers) and dims a little, like the
 scroll edge under bars in iOS 26.
 See `src/camera.js`.
 
+## Keeping it smooth
+
+The orbit is redrawn as planets move, so it is kept cheap to draw: the stars
+are a separate layer (merged into a few paths, moved by the compositor when
+panning, twinkling by layer opacity), no SVG element uses `opacity` (it costs
+a compositing node per element; `fill-opacity` and `visibility` don't), the
+corona and sparks are animated in the same loop as the planets, the planets
+are drawn 30 times a second unless a finger or the view is moving, and the
+glass under the headline exists only while the orbit is zoomed or moved.
+
 ## Welcome
 
 The first time the app opens, a welcome sheet introduces it the way Apple's

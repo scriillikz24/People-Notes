@@ -18,7 +18,7 @@ const SNAP = 2 * Math.PI / 0.45;  // springs for zoom and returning in bounds
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const cam = { s: 1, tx: 0, ty: 0 };
-let svg = null, world = null, sky = null, wrap = null, labels = [];
+let svg = null, world = null, sky = null, wrap = null, base = null, labels = [], px = 1;
 let anim = null, raf = 0, labelS = 0;
 const ptrs = new Map();           // pointerId → { x, y, onPlanet }
 let pan = null, pinch = null, lastTap = null, swallowUntil = 0, listening = false;
@@ -51,7 +51,7 @@ export function viewPoint(x, y) {
 export const toWorld = q => ({ x: C + (q.x - C - cam.tx) / cam.s, y: C + (q.y - C - cam.ty) / cam.s });
 export const toView = p => ({ x: C + (p.x - C) * cam.s + cam.tx, y: C + (p.y - C) * cam.s + cam.ty });
 export const scale = () => cam.s;
-export const busy = () => !!(pinch || pan?.active);
+export const busy = () => !!(pinch || pan?.active || anim);
 
 // ---------- drawing ----------
 
@@ -59,8 +59,8 @@ function apply() {
   if (!svg) return;
   const { s, tx, ty } = cam;
   world?.setAttribute('transform', `translate(${(C + tx).toFixed(2)} ${(C + ty).toFixed(2)}) scale(${s.toFixed(4)}) translate(${-C} ${-C})`);
-  const ss = Math.pow(s, STAR_DEPTH);
-  sky?.setAttribute('transform', `translate(${(C + tx * STAR_DEPTH).toFixed(2)} ${(C + ty * STAR_DEPTH).toFixed(2)}) scale(${ss.toFixed(4)}) translate(${-C} ${-C})`);
+  // The stars are a separate layer: moved by the compositor, never redrawn.
+  if (sky) sky.style.transform = `translate3d(${(tx * STAR_DEPTH * px).toFixed(1)}px, ${(ty * STAR_DEPTH * px).toFixed(1)}px, 0) scale(${Math.pow(s, STAR_DEPTH).toFixed(4)})`;
   // Names keep their size: undo the zoom on them, and keep the gap under
   // the planet the same on screen.
   if (s !== labelS) {
@@ -71,7 +71,9 @@ function apply() {
       l.el.setAttribute('y', (l.R * s + l.gap).toFixed(1));
     }
   }
-  wrap?.classList.toggle('zoomed', s > 1.02 || Math.hypot(tx, ty) > 2);
+  const zoomed = s > 1.02 || Math.hypot(tx, ty) > 2;
+  wrap?.classList.toggle('zoomed', zoomed);
+  base?.classList.toggle('cam-zoomed', zoomed);      // the glass edge is only needed then
 }
 
 // After every render of the orbit (the markup is new each time).
@@ -80,8 +82,9 @@ export function attach(el) {
   if (el !== svg) {
     svg = el;
     world = el.querySelector('.cam');
-    sky = el.querySelector('.stars');
     wrap = el.closest('.orbit-wrap');
+    sky = wrap?.querySelector('.stars');
+    base = wrap?.closest('.base');
     labels = [...el.querySelectorAll('.dot-name, .you')].map(t => {
       const R = +(t.closest('.pl')?.dataset.size || 0);
       if (!t.dataset.y) t.dataset.y = t.getAttribute('y');
@@ -90,8 +93,8 @@ export function attach(el) {
     labelS = 0;
   }
   // The glass under the headline reaches down to where the orbit starts.
-  const base = wrap?.closest('.base');
   if (base) base.style.setProperty('--edge-h', `${wrap.offsetTop + parseFloat(getComputedStyle(wrap).paddingTop)}px`);
+  px = Math.min(el.clientWidth, el.clientHeight) / SIZE || 1;     // screen px per orbit unit
   listen();
   apply();
 }

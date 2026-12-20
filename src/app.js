@@ -12,7 +12,7 @@ import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '2.3.0';
+const APP_VERSION = '2.3.1';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null };
 
@@ -115,7 +115,7 @@ function orbitSvg(state, rows, sparks = new Set()) {
     const when = (status.neverLogged ? t('noTalks') : t('sinceTalked', { n: status.daysSince }))
       + (sparks.has(person.id) ? t('followAria') : '');
     const spark = sparks.has(person.id)
-      ? `<path class="spark" d="${sparkPath(+(R * 0.8).toFixed(1), +(-R * 0.8 - 2).toFixed(1), 7)}"/>` : '';
+      ? `<path class="spark" data-c="${(R * 0.8).toFixed(1)} ${(-R * 0.8 - 2).toFixed(1)}" d="${sparkPath(+(R * 0.8).toFixed(1), +(-R * 0.8 - 2).toFixed(1), 7)}"/>` : '';
     return `<a href="#/p/${esc(person.id)}" class="planet${far ? ' far' : ''}" aria-label="${esc(person.name)}, ${when}">
       <g class="pl" data-id="${esc(person.id)}" data-r="${p.r.toFixed(2)}" data-a="${p.a.toFixed(4)}" data-size="${R.toFixed(2)}" transform="translate(${C} ${C})">
         <circle r="${Math.max(R + 8, 22)}" class="hit"/>
@@ -127,7 +127,6 @@ function orbitSvg(state, rows, sparks = new Set()) {
   }).join('');
   return `<svg class="orbit" viewBox="0 0 ${SIZE} ${SIZE}" role="group" aria-label="${esc(t('orbitAria'))}">
     ${planetDefs()}
-    ${stars(SIZE, 70, SIZE * 0.6)}
     <g class="cam">
       <circle cx="${C}" cy="${C}" r="${RINGS.close}" class="ring"/>
       <circle cx="${C}" cy="${C}" r="${RINGS.ok}" class="ring"/>
@@ -209,8 +208,8 @@ function baseView(state, rows) {
     </header>
     <h1 class="title">${headline(rows, fus)}</h1>
     ${toastHtml()}${nudge}
-    <div class="edge-glass" aria-hidden="true"><i></i><i></i><i></i></div>
-    <div class="orbit-wrap">${orbitSvg(state, rows, new Set(fus.map(f => f.person.id)))}
+    <div class="edge-glass" aria-hidden="true"><i></i><i></i></div>
+    <div class="orbit-wrap">${stars(SIZE, 70, SIZE * 0.6)}${orbitSvg(state, rows, new Set(fus.map(f => f.person.id)))}
       <button type="button" class="icon-btn cam-reset" aria-label="${esc(t('showAll'))}">${icon.fit}</button></div>`;
 }
 

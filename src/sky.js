@@ -39,7 +39,7 @@ function placeMoons(list, R, clock) {
     const p = moonPos(R, moonStart(m.k, m.n) + clock * 2 * Math.PI / (MOON_PERIOD * (1 + 0.35 * m.k)));
     m.el.setAttribute('cx', p.x.toFixed(2));
     m.el.setAttribute('cy', p.y.toFixed(2));
-    m.el.setAttribute('opacity', p.behind ? '0' : '1');
+    m.el.setAttribute('visibility', p.behind ? 'hidden' : 'visible');   // (opacity would cost a compositing node)
   }
 }
 const moonsOf = root => [...root.querySelectorAll('.moon')].map(el => ({ el, k: +el.dataset.k, n: +el.dataset.n }));
@@ -51,8 +51,8 @@ function place(it) {
   const x = C + it.r * Math.cos(a), y = C + it.r * Math.sin(a);
   it.el.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)})`);
   // Light comes from the centre.
-  const deg = Math.atan2(C - y, C - x) * 180 / Math.PI;
-  it.shade?.setAttribute('transform', `rotate(${deg.toFixed(1)})`);
+  const deg = Math.round(Math.atan2(C - y, C - x) * 180 / Math.PI * 2) / 2;
+  if (it.shade && deg !== it.deg) { it.deg = deg; it.shade.setAttribute('transform', `rotate(${deg})`); }
 }
 
 // Planets whose bodies could touch when passing share one speed.
@@ -120,9 +120,15 @@ function collide(group) {
   }
 }
 
+// The planets drift slowly, so on their own they are drawn 30 times a
+// second (half the work); while a finger is on them or the view moves, 60.
+const IDLE_STEP = 1000 / 30 - 2;
+const lively = () => drag?.active || camera.busy() || items.some(it => it.boost || it.nudge || it.r !== it.target);
+
 function frame(now) {
   raf = 0;
   if (!svg || !svg.isConnected) { svg = null; items = []; return; }
+  if (now - last < IDLE_STEP && !lively()) { raf = requestAnimationFrame(frame); return; }
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if ((checkIn -= dt) <= 0) {
     checkIn = 0.4;
@@ -148,8 +154,24 @@ function frame(now) {
     }
     for (const g of groups) collide(g);
     for (const it of items) { place(it); if (it.moons.length) placeMoons(it.moons, it.size, moonClock); }
+    pulse(moonClock);
   }
   raf = requestAnimationFrame(frame);
+}
+
+// The sun's corona breathes (7 s) and follow-up sparks twinkle (2.4 s).
+let corona = null, sparks = [];
+const wave = (t, period) => (1 - Math.cos(2 * Math.PI * t / period)) / 2;
+function pulse(t) {
+  if (corona) {
+    const u = wave(t, 7);
+    corona.setAttribute('transform', `scale(${(1 + 0.08 * u).toFixed(3)})`);
+    corona.setAttribute('fill-opacity', (1 - 0.15 * u).toFixed(3));
+  }
+  if (sparks.length) {
+    const u = wave(t, 2.4), k = (1 - 0.28 * u).toFixed(3), a = (20 * u).toFixed(1), o = (1 - 0.2 * u).toFixed(3);
+    for (const sp of sparks) sp.el.setAttribute('transform', `translate(${sp.x} ${sp.y}) rotate(${a}) scale(${k}) translate(${-sp.x} ${-sp.y})`), sp.el.setAttribute('fill-opacity', o);
+  }
 }
 
 // Called after every render of the orbit. moved: { id, r } of a planet that
@@ -166,6 +188,8 @@ export function attach(el, { moved } = {}) {
       return { id, el: g, link: g.closest('.planet'), shade: g.querySelector('.shade'), moons: moonsOf(g), target, size: +g.dataset.size, r: old ? old.r : target, w: 0, nudge: 0, boost: old ? old.boost : 0, held: false };
     });
     groupSpeeds();
+    corona = el.querySelector('.corona');
+    sparks = [...el.querySelectorAll('.spark')].map(sp => { const [x, y] = sp.dataset.c.split(' ').map(Number); return { el: sp, x, y }; });
   }
   if (moved) {
     const it = items.find(x => x.id === moved.id);

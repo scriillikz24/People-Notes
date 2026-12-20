@@ -118,29 +118,36 @@ a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none
 /* ---------- orbit (behind the card) ---------- */
 .title { margin: 0; font-size: 30px; line-height: 1.12; font-weight: 700; letter-spacing: -.02em; }
 .nudge { align-self: flex-start; display: inline-flex; gap: 8px; align-items: center; font-size: 15px; font-weight: 500; color: var(--accent); min-height: 34px; padding: 0 14px 0 11px; border-radius: 999px; }
-.orbit-wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; will-change: transform; position: relative;
-  /* The orbit's box reaches up under the headline, out to the screen edges
-     and down under the card, so a zoomed orbit has room; towards the top it
-     fades out softly instead of ending at an edge. */
-  margin: -150px -20px -320px; padding: 150px 20px 320px; pointer-events: none;
-  -webkit-mask-image: linear-gradient(180deg, transparent 10px, rgba(0,0,0,.5) 60px, #000 120px);
-  mask-image: linear-gradient(180deg, transparent 10px, rgba(0,0,0,.5) 60px, #000 120px); }
-.orbit-wrap .orbit { pointer-events: auto; }
+.orbit-wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; will-change: transform; position: relative; }
+/* Same box as the orbit. Its own compositor layer: panning moves it, nothing redraws. */
+.stars { position: absolute; inset: 0; pointer-events: none; will-change: transform; }
+.stars svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.stars .tw { will-change: opacity; }      /* twinkling runs on the compositor */
+.orbit-wrap .orbit { pointer-events: auto; position: relative; }   /* above the stars */
 /* Liquid Glass edge: what passes under the headline is blurred more and
-   more towards the top (three layers of frosted glass, each fading in
-   further up) and dimmed a little, so the text stays readable. */
-.edge-glass { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--edge-h, 180px) + 28px); z-index: 1; pointer-events: none; }
+   more towards the top (two layers of frosted glass, the stronger one
+   fading in further up) and dimmed a little, so the text stays readable. */
+.edge-glass { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--edge-h, 180px) + 28px); z-index: 1; pointer-events: none;
+  opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
+/* Blurring costs every frame, so the glass is only there when the orbit is
+   zoomed or moved (unzoomed, nothing passes under the headline). */
+.cam-zoomed .edge-glass { opacity: 1; visibility: visible; transition: opacity .3s; }
 .edge-glass i, .edge-glass::after { position: absolute; inset: 0; content: ''; }
+.edge-glass i:nth-child(1) { -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent); mask-image: linear-gradient(180deg, #000 55%, transparent); }
+.edge-glass i:nth-child(2) { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  -webkit-mask-image: linear-gradient(180deg, #000 25%, transparent 65%); mask-image: linear-gradient(180deg, #000 25%, transparent 65%); }
+.edge-glass::after { position: absolute; inset: 0; content: ''; }
 .edge-glass i:nth-child(1) { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
   -webkit-mask-image: linear-gradient(180deg, #000 60%, transparent); mask-image: linear-gradient(180deg, #000 60%, transparent); }
 .edge-glass i:nth-child(2) { -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px);
   -webkit-mask-image: linear-gradient(180deg, #000 40%, transparent 78%); mask-image: linear-gradient(180deg, #000 40%, transparent 78%); }
 .edge-glass i:nth-child(3) { -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
   -webkit-mask-image: linear-gradient(180deg, #000 18%, transparent 58%); mask-image: linear-gradient(180deg, #000 18%, transparent 58%); }
-.edge-glass::after { background: linear-gradient(180deg, color-mix(in srgb, var(--sky-a) 72%, transparent) 0%,
+.edge-glass::after { background: linear-gradient(180deg, color-mix(in srgb, var(--sky-a) 86%, transparent) 0%,
   color-mix(in srgb, var(--sky-a) 38%, transparent) 45%, transparent 100%); }
 .bar, .title, .toast, .nudge { position: relative; z-index: 2; }
-.cam-reset { position: absolute; top: 186px; right: 36px; opacity: 0; transform: scale(.6); pointer-events: none;
+.cam-reset { position: absolute; top: 6px; right: 16px; opacity: 0; transform: scale(.6); pointer-events: none;
   transition: opacity .25s, transform .35s var(--ease); }
 .orbit-wrap.zoomed .cam-reset { opacity: 1; transform: none; pointer-events: auto; }
 .orbit-wrap.zoomed .cam-reset:active { transform: scale(.9); }
@@ -152,6 +159,9 @@ a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none
 /* The sun breathes; a few stars twinkle. */
 .corona { transform-box: fill-box; transform-origin: center; animation: corona 7s ease-in-out infinite; }
 @keyframes corona { 50% { transform: scale(1.08); opacity: .85; } }
+/* On the orbit, sky.js breathes the corona and twinkles the sparks in step
+   with the planets, so the orbit is drawn once per frame, not three times. */
+.orbit .corona, .orbit .spark { animation: none; }
 .tw { animation: twinkle-star 4s ease-in-out infinite; }
 .tw1 { animation-delay: -1.3s; } .tw2 { animation-delay: -2.6s; }
 @keyframes twinkle-star { 50% { opacity: .08; } }
