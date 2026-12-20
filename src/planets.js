@@ -182,12 +182,16 @@ export function defs() {
 }
 
 // A fixed sky of faint stars (seeded, so it is the same every time).
-export function stars(size, count = 70) {
+// pad: also cover this much around the square (for a sky you can pan over),
+// at the same density.
+export function stars(size, count = 70, pad = 0) {
   let s = 1234567;
   const rnd = () => ((s = Math.imul(s, 1103515245) + 12345 >>> 0) / 4294967296);
+  const span = size + 2 * pad;
+  count = Math.round(count * (span / size) ** 2);
   let out = '';
   for (let i = 0; i < count; i++) {
-    const x = (rnd() * size).toFixed(1), y = (rnd() * size).toFixed(1);
+    const x = (rnd() * span - pad).toFixed(1), y = (rnd() * span - pad).toFixed(1);
     const r = (0.35 + rnd() * 0.75).toFixed(2), o = (0.25 + rnd() * 0.55).toFixed(2);
     const tw = i % 7 === 0 ? ` class="tw tw${i % 3}"` : '';
     out += `<circle cx="${x}" cy="${y}" r="${r}" fill="#E8ECF7" opacity="${o}"${tw}/>`;

@@ -120,7 +120,6 @@ function apply(y) {
   if (S.orbit) {
     const shift = tuck * (S.peekH - S.minH) / 2;
     S.orbit.style.transform = `translate3d(0, ${shift.toFixed(2)}px, 0)`;
-    S.orbit.style.setProperty('--tuck', `${shift.toFixed(2)}px`);
   }
   hooks.onProgress(p, S.fullId);
   S.full.style.opacity = clamp((p - 0.2) / 0.38).toFixed(3);

@@ -12,7 +12,7 @@ import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '2.2.0';
+const APP_VERSION = '2.2.1';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null };
 
@@ -127,7 +127,7 @@ function orbitSvg(state, rows, sparks = new Set()) {
   }).join('');
   return `<svg class="orbit" viewBox="0 0 ${SIZE} ${SIZE}" role="group" aria-label="${esc(t('orbitAria'))}">
     ${planetDefs()}
-    ${stars(SIZE)}
+    ${stars(SIZE, 70, SIZE * 0.6)}
     <g class="cam">
       <circle cx="${C}" cy="${C}" r="${RINGS.close}" class="ring"/>
       <circle cx="${C}" cy="${C}" r="${RINGS.ok}" class="ring"/>
