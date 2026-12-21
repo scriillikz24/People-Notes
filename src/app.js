@@ -12,7 +12,7 @@ import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '2.7.0';
+const APP_VERSION = '3.0.0';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null, editEntries: null };
 
@@ -61,6 +61,14 @@ const icon = {
   close: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>',
   ok: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>',
+  phone: '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg>',
+  bubble: '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3C6.5 3 2 6.6 2 11c0 2.4 1.3 4.5 3.4 6L4.6 21l4.3-2.4c1 .3 2 .4 3.1.4 5.5 0 10-3.6 10-8s-4.5-8-10-8z"/></svg>',
+  people: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="8" r="3.6"/><circle cx="17" cy="9.5" r="2.8"/><path d="M2.5 19.5c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6v.5h-13zM16.5 20v-.5c0-1.9-.6-3.5-1.7-4.7.7-.2 1.4-.3 2.2-.3 2.8 0 5 1.9 5 4.9v.6z"/></svg>',
+  note: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+  cake: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21h16v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2z"/><path d="M4 16c2 1.3 4 1.3 6 0s4-1.3 6 0 3 1 4 .5M12 11V7"/><path d="M12 4.5c.8-.8.8-1.7 0-2.5-.8.8-.8 1.7 0 2.5z" fill="currentColor"/></svg>',
+  clock: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  chev: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
+  xs: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   minus: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M7.5 12h9" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>',
   x: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   spark: '<svg class="spark-ico" width="13" height="13" viewBox="-6 -6 12 12" aria-hidden="true"><path d="M0 -6 L1.6 -1.6 L6 0 L1.6 1.6 L0 6 L-1.6 1.6 L-6 0 L-1.6 -1.6 Z" fill="currentColor"/></svg>'
@@ -256,48 +264,74 @@ function peekPane(state, rows) {
     <div class="row">${later}<a class="btn ink grow" href="#/p/${esc(person.id)}">${esc(t('openPage', { name: person.name.split(' ')[0] }))}</a></div>` };
 }
 
-// The "Next time, ask" sticky on a person's page.
-function asksSticky(state, person) {
+// A section of a person's page: a title with its button, then a panel.
+function pageSection({ id, title, button = '', body, cls = '' }) {
+  return `<section class="pg-sec" aria-labelledby="${id}">
+    <div class="sec-head"><h2 id="${id}">${esc(title)}</h2>${button}</div>
+    <div class="panel${cls}">${body}</div>
+  </section>`;
+}
+const addButton = (href, label) => `<a class="glass-btn small add" href="${href}" aria-label="${esc(label)}">${icon.plus}</a>`;
+
+// "Next time, ask" on a person's page: a warm panel of questions.
+function asksSection(state, person) {
   const id = esc(person.id);
   const asks = core.openAsks(state, person.id, today());
   const items = asks.map(x => {
     const when = whenText(x);
     const cls = x.phase === 'ready' ? ' ready' : x.phase === 'today' ? ' now' : x.phase === 'upcoming' ? ' later' : '';
-    return `<li class="ask${cls}">
-      <span class="ask-body"><span class="hand">${esc(x.ask.text)}</span>
+    return `<li class="prow ask${cls}">
+      <span class="prow-main"><span class="hand">${esc(x.ask.text)}</span>
       ${when ? `<span class="when">${x.phase === 'ready' ? icon.spark + ' ' : ''}${esc(when)}</span>` : ''}</span>
-      <button class="del" data-action="drop-ask" data-id="${esc(x.ask.id)}" aria-label="${esc(t('dropAskAria', { text: x.ask.text }))}">${icon.x}</button>
+      <button class="mini-x" data-action="drop-ask" data-id="${esc(x.ask.id)}" aria-label="${esc(t('dropAskAria', { text: x.ask.text }))}">${icon.xs}</button>
     </li>`;
   }).join('');
-  return `<div class="sticky asks">
-    <div class="sticky-top"><h2 class="sec-title sticky-label">${esc(t('nextTimeAsk'))}</h2><a class="add-link" href="#/p/${id}/ask">${icon.plus}<span>${esc(t('add'))}</span></a></div>
-    ${asks.length ? `<ul class="ask-list">${items}</ul>` : `<p class="hand faint-hand">${esc(t('asksEmpty'))}</p>`}
-  </div>`;
+  return pageSection({ id: 'asks-h', title: t('nextTimeAsk'), cls: ' warm', button: addButton(`#/p/${id}/ask`, t('add')),
+    body: asks.length ? `<ul class="prows">${items}</ul>` : `<p class="panel-empty">${esc(t('asksEmpty'))}</p>` });
 }
 
 // "Things I know": answers and facts, the ink fading as they age.
-function knownCard(state, person) {
+function knownSection(state, person) {
   const id = esc(person.id);
   const facts = core.factsFor(state, person.id);
   const items = facts.map(f => {
     const ink = core.inkOf(f, today());
     const href = `#/p/${id}/fact/${esc(f.id)}`;
-    return `<li class="known-item ink-${ink.level}">
-      <a class="known-text" href="${href}">
+    return `<li class="prow known-item ink-${ink.level}">
+      <a class="prow-main known-text" href="${href}">
         ${f.question ? `<span class="known-q">${esc(f.question)}</span>` : ''}
         <span class="hand">${esc(f.text)}</span>
         ${ink.level ? `<span class="known-age">${esc(t('asOf', { date: monthYear(f.confirmedOn) }))}</span>` : ''}
-      </a>
+      </a><span class="prow-chev">${icon.chev}</span>
       ${ink.stale ? `<div class="still"><span>${esc(t('stillTrue'))}</span>
         <button class="pill" data-action="confirm-fact" data-id="${esc(f.id)}">${esc(t('yes'))}</button>
         <a class="pill" href="${href}">${esc(t('changed'))}</a></div>` : ''}
     </li>`;
   }).join('');
-  return `<section class="known" aria-labelledby="known-h">
-    <div class="known-top"><h2 id="known-h" class="sec-title">${esc(t('known'))}</h2><a class="add-link dark" href="#/p/${id}/fact">${icon.plus}<span>${esc(t('add'))}</span></a></div>
-    ${facts.length ? `<ul class="known-list">${items}</ul>` : `<p class="small">${esc(t('knownEmpty'))}</p>`}
+  return pageSection({ id: 'known-h', title: t('known'), button: addButton(`#/p/${id}/fact`, t('add')),
+    body: facts.length ? `<ul class="prows">${items}</ul>` : `<p class="panel-empty">${esc(t('knownEmpty'))}</p>` });
+}
+
+// How long since you talked, against the rhythm: a big number and a meter.
+const LEVEL_WORD = { warm: 'ringClose', ok: 'ringOk', due: 'ringDue', drifting: 'ringDrift' };
+function statusPanel(status) {
+  const W = 300, full = 1.5;                    // the meter ends at one and a half rhythms
+  const fillW = Math.max(10, Math.min(1, status.ratio / full) * W);
+  const tick = W / full;
+  const big = status.neverLogged ? t('notYet') : formatSince(status.daysSince);
+  return `<section class="panel status lvl-${status.level}" aria-label="${esc(t('stripAria', { label: big }))}">
+    <div class="status-top"><div class="status-num"><b>${esc(big)}</b><span>${esc(t('sinceTalk'))}</span></div>
+      <span class="badge">${esc(t(LEVEL_WORD[status.level]))}</span></div>
+    <svg class="meter" viewBox="0 0 ${W} 30" aria-hidden="true">
+      <rect x="0" y="2" width="${W}" height="8" rx="4" class="meter-track"/>
+      <rect x="0" y="2" width="${fillW.toFixed(1)}" height="8" rx="4" class="meter-fill"/>
+      <line x1="${tick}" y1="0" x2="${tick}" y2="12" class="meter-tick"/>
+      <text x="${tick}" y="27" text-anchor="middle" class="meter-label">${esc(t('ringDue'))}</text>
+      <text x="0" y="27" class="meter-label">${esc(t('ringClose'))}</text>
+    </svg>
   </section>`;
 }
+const CH_ICON = { call: 'phone', text: 'bubble', meet: 'people', other: 'bubble', note: 'note' };
 
 // The card open: a person's page.
 function personPane(state, id) {
@@ -307,34 +341,44 @@ function personPane(state, id) {
   const entries = core.entriesFor(state, id);
   // Deleting is behind Edit, like in iOS lists: the pages stay calm to read.
   const editing = ui.editEntries === id && entries.length > 0;
-  const list = entries.length ? entries.map(e => `<li class="entry${e.text ? '' : ' empty'}">
-      <div class="entry-head"><span>${esc(longDate(e.date))} · ${esc(t(e.kind === 'note' ? 'ch_note' : 'ch_' + (e.channel || 'other')))}</span>
+  const list = entries.length ? entries.map(e => {
+    const ch = e.kind === 'note' ? 'note' : (e.channel || 'other');
+    return `<li class="panel entry${e.text ? '' : ' empty'}">
+      <div class="entry-head"><span class="ch-tile ch-${ch}">${icon[CH_ICON[ch]] || icon.bubble}</span>
+        <span class="entry-when"><b>${esc(longDate(e.date))}</b><span>${esc(t('ch_' + ch))}</span></span>
         ${editing ? `<button class="del-entry" data-action="del-entry" data-id="${esc(e.id)}" aria-label="${esc(t('delEntryAria', { date: longDate(e.date) }))}">${icon.minus}</button>` : ''}</div>
       ${e.text ? `<p class="hand lined">${esc(e.text)}</p>` : ''}
-    </li>`).join('') : `<li class="small">${esc(t('noPages'))}</li>`;
-  const facts = person.birthday ? `<p class="fact">${icon.cal} ${esc(t('birthday', { date: birthdayText(person.birthday) }))}</p>` : '';
+    </li>`;
+  }).join('') : `<li class="panel"><p class="panel-empty">${esc(t('noPages'))}</p></li>`;
+  const chips = [
+    person.birthday ? `<span class="chip">${icon.cake}${esc(birthdayText(person.birthday))}</span>` : '',
+    `<span class="chip">${icon.clock}${esc(t('knownFor', { n: core.yearsKnown(person, today()) }))}</span>`,
+    `<span class="chip">${icon.bubble}${esc(t('talksRecent', { n: core.recentTalks(state, id, today()) }))}</span>`,
+  ].join('');
   const type = planetOf(person), look = planetLook(state, person), R = HERO_R * SCALE[type];
   // Lit from the upper left, like a portrait.
   const body = planetBody(type, R, { glow: look.glow }).replace('<g class="shade">', '<g class="shade" transform="rotate(-135)">');
   return `<div class="page-top">
       <a class="glass-btn small" href="#/" aria-label="${esc(t('closeAria'))}">${icon.down}</a>
+      <span class="top-title" aria-hidden="true">${esc(person.name)}</span>
       <a class="glass-btn small" href="#/p/${esc(id)}/edit" aria-label="${esc(t('editAria', { name: person.name }))}">${icon.pen}</a>
     </div>
     <div class="hero"><div class="hero-box"><svg class="hero-planet" viewBox="-80 -54 160 108" data-id="${esc(id)}" data-r="${R.toFixed(2)}" aria-hidden="true">
       <g class="hero-body">${body}</g></svg>${moonLayers(look.moons, R, 200 / 160)}</div></div>
     <div class="page-head"><h1 class="hand name">${esc(person.name)}</h1></div>
     <p class="page-meta">${esc(t('group_' + person.group))} · ${esc(t('talkRhythm', { rhythm: formatRhythm(person.cadenceDays) }))}</p>
-    <p class="page-meta sub">${esc(t('knownFor', { n: core.yearsKnown(person, today()) }))} · ${esc(t('talksRecent', { n: core.recentTalks(state, id, today()) }))}</p>
-    ${stripSvg(status, { paper: true })}
+    <div class="chips">${chips}</div>
+    ${statusPanel(status)}
     ${toastHtml(' light')}
-    ${asksSticky(state, person)}
-    ${knownCard(state, person)}
-    <div class="sec-top pages-h"><h2 class="sec-title">${esc(t('pagesH'))}</h2>${entries.length ? `<button type="button" class="add-link dark" data-action="edit-entries" data-id="${esc(id)}">${esc(t(editing ? 'done' : 'editList'))}</button>` : ''}</div>
-    <ol class="entries${editing ? ' editing' : ''}">${list}</ol>
-    ${facts}
+    ${asksSection(state, person)}
+    ${knownSection(state, person)}
+    <section class="pg-sec" aria-labelledby="pages-h">
+      <div class="sec-head"><h2 id="pages-h">${esc(t('pagesH'))}</h2>${entries.length ? `<button type="button" class="glass-pill" data-action="edit-entries" data-id="${esc(id)}">${esc(t(editing ? 'done' : 'editList'))}</button>` : ''}</div>
+      <ol class="entries${editing ? ' editing' : ''}">${list}</ol>
+    </section>
     <div class="actions"><div class="glass-bar">
-      <a class="btn soft" href="#/p/${esc(id)}/note">${esc(t('justNote'))}</a>
-      <a class="btn ink" href="#/p/${esc(id)}/talk">${esc(t('weTalked'))}</a>
+      <a class="btn soft" href="#/p/${esc(id)}/note">${icon.note}<span>${esc(t('justNote'))}</span></a>
+      <a class="btn ink" href="#/p/${esc(id)}/talk">${icon.check}<span>${esc(t('weTalked'))}</span></a>
     </div></div>`;
 }
 
@@ -613,6 +657,7 @@ function render({ force = false } = {}) {
     });
     sky.attach(app.querySelector('.base .orbit'), { moved: ui.move });
     sky.attachHero(app.querySelector('.full .hero-planet'));
+    watchTitle();
     sheet.setModal(card ? { key: location.hash, ...card } : null, { force });
     // Today's person's page waits, ready, under the drawer.
     if (!r.person && peek.id) prefillSoon(peek.id);
@@ -627,6 +672,21 @@ function render({ force = false } = {}) {
   if (persist && navigator.storage?.persisted) {
     navigator.storage.persisted().then(ok => { persist.textContent = ok ? t('persistOk') : t('persistTip'); }).catch(() => {});
   }
+}
+
+// Scrolled past the big name, the page shows it small between the glass
+// buttons, over a band of glass (like a large title collapsing in iOS).
+let titleObs = null, titleEl = null;
+function watchTitle() {
+  const h = app.querySelector('.full .page-head .name');
+  if (h === titleEl) return;
+  titleObs?.disconnect(); titleObs = null; titleEl = h;
+  const card = app.querySelector('.card');
+  card?.classList.remove('titled');
+  if (!h || !card || !('IntersectionObserver' in window)) return;
+  titleObs = new IntersectionObserver(([e]) => card.classList.toggle('titled', !e.isIntersecting),
+    { root: app.querySelector('.full'), rootMargin: '-64px 0px 0px 0px', threshold: 0 });
+  titleObs.observe(h);
 }
 
 let prefillTimer = 0;

@@ -82,12 +82,21 @@ whole page every frame).
 
 ## A person's page
 
-Section titles share one size, so "Add" never outweighs its title. Pages
-(talks and notes) are handwriting on its own ruled lines; an empty talk shows
-just its date. Deleting is behind Edit, like iOS lists. The page fades into
-paper before the bottom bar (a gradient, not a second blur), and "Just a
-note" is a soft pill beside the dark "We talked". The page's planet is drawn
-once; its moons are small layers of their own that sky.js moves.
+Laid out like an Apple app on paper. The top buttons stay pinned; scrolled
+past the big name, it shows small between them over a band of glass (like a
+large title collapsing in iOS). Under the name: chips (birthday, years known,
+recent talks), then a panel with how long since you talked, a badge
+(close / ok / due / drifting) and a meter against the rhythm. Then sections
+with bold titles and round glass "+" buttons: Next time, ask (a warm panel),
+Things I know (rows with chevrons), and Pages, each a panel with a coloured
+icon tile for its kind (call, text, met, talked, note), handwriting on its own
+ruled lines; deleting is behind Edit. At the bottom, a Liquid Glass bar.
+
+Glass where it floats over moving words (top band, its buttons, the bottom
+bar) really blurs; panels and chips sit on plain paper, so they get the glass
+look (fill, rim, light on the top edge) without a blur, which would look the
+same there and cost a lot while scrolling. The page's planet is drawn once;
+its moons are small layers that sky.js moves.
 
 ## Welcome
 
