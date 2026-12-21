@@ -80,6 +80,15 @@ and round bottom corners come from a frame that is scaled in while the card
 inside is scaled back out (an animated `clip-path` made Safari repaint the
 whole page every frame).
 
+## A person's page
+
+Section titles share one size, so "Add" never outweighs its title. Pages
+(talks and notes) are handwriting on its own ruled lines; an empty talk shows
+just its date. Deleting is behind Edit, like iOS lists. The page fades into
+paper before the bottom bar (a gradient, not a second blur), and "Just a
+note" is a soft pill beside the dark "We talked". The page's planet is drawn
+once; its moons are small layers of their own that sky.js moves.
+
 ## Welcome
 
 The first time the app opens, a welcome sheet introduces it the way Apple's

@@ -6,15 +6,15 @@ import * as core from './core.js';
 import * as store from './store.js';
 import * as sheet from './sheet.js';
 import * as sky from './sky.js';
-import { defs as planetDefs, stars, sunLayers, planetBody, moons, planetOf, typeFor, glowFor, SCALE, dimFor, TYPES, skyPhase } from './planets.js';
+import { defs as planetDefs, stars, sunLayers, planetBody, moons, moonLayers, planetOf, typeFor, glowFor, SCALE, dimFor, TYPES, skyPhase } from './planets.js';
 import * as hero from './hero.js';
 import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '2.6.0';
+const APP_VERSION = '2.7.0';
 const app = document.getElementById('app');
-const ui = { toast: null, move: null };
+const ui = { toast: null, move: null, editEntries: null };
 
 // ---------- helpers ----------
 
@@ -61,6 +61,7 @@ const icon = {
   close: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>',
   ok: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>',
+  minus: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M7.5 12h9" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>',
   x: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   spark: '<svg class="spark-ico" width="13" height="13" viewBox="-6 -6 12 12" aria-hidden="true"><path d="M0 -6 L1.6 -1.6 L6 0 L1.6 1.6 L0 6 L-1.6 1.6 L-6 0 L-1.6 -1.6 Z" fill="currentColor"/></svg>'
 };
@@ -269,7 +270,7 @@ function asksSticky(state, person) {
     </li>`;
   }).join('');
   return `<div class="sticky asks">
-    <div class="sticky-top"><p class="sticky-label">${esc(t('nextTimeAsk'))}</p><a class="add-link" href="#/p/${id}/ask">${icon.plus}<span>${esc(t('add'))}</span></a></div>
+    <div class="sticky-top"><h2 class="sec-title sticky-label">${esc(t('nextTimeAsk'))}</h2><a class="add-link" href="#/p/${id}/ask">${icon.plus}<span>${esc(t('add'))}</span></a></div>
     ${asks.length ? `<ul class="ask-list">${items}</ul>` : `<p class="hand faint-hand">${esc(t('asksEmpty'))}</p>`}
   </div>`;
 }
@@ -293,7 +294,7 @@ function knownCard(state, person) {
     </li>`;
   }).join('');
   return `<section class="known" aria-labelledby="known-h">
-    <div class="known-top"><h2 id="known-h" class="label">${esc(t('known'))}</h2><a class="add-link dark" href="#/p/${id}/fact">${icon.plus}<span>${esc(t('add'))}</span></a></div>
+    <div class="known-top"><h2 id="known-h" class="sec-title">${esc(t('known'))}</h2><a class="add-link dark" href="#/p/${id}/fact">${icon.plus}<span>${esc(t('add'))}</span></a></div>
     ${facts.length ? `<ul class="known-list">${items}</ul>` : `<p class="small">${esc(t('knownEmpty'))}</p>`}
   </section>`;
 }
@@ -304,11 +305,13 @@ function personPane(state, id) {
   if (!person) return '';
   const status = core.statusOf(state, person, today());
   const entries = core.entriesFor(state, id);
-  const list = entries.length ? entries.map(e => `<li class="entry">
+  // Deleting is behind Edit, like in iOS lists: the pages stay calm to read.
+  const editing = ui.editEntries === id && entries.length > 0;
+  const list = entries.length ? entries.map(e => `<li class="entry${e.text ? '' : ' empty'}">
       <div class="entry-head"><span>${esc(longDate(e.date))} · ${esc(t(e.kind === 'note' ? 'ch_note' : 'ch_' + (e.channel || 'other')))}</span>
-        <button class="del" data-action="del-entry" data-id="${esc(e.id)}" aria-label="${esc(t('delEntryAria', { date: longDate(e.date) }))}">${icon.x}</button></div>
-      <p class="hand">${e.text ? esc(e.text) : `<span class="faint">${esc(t('nothingWritten'))}</span>`}</p>
-    </li>`).join('') : `<li class="hand faint">${esc(t('noPages'))}</li>`;
+        ${editing ? `<button class="del-entry" data-action="del-entry" data-id="${esc(e.id)}" aria-label="${esc(t('delEntryAria', { date: longDate(e.date) }))}">${icon.minus}</button>` : ''}</div>
+      ${e.text ? `<p class="hand lined">${esc(e.text)}</p>` : ''}
+    </li>`).join('') : `<li class="small">${esc(t('noPages'))}</li>`;
   const facts = person.birthday ? `<p class="fact">${icon.cal} ${esc(t('birthday', { date: birthdayText(person.birthday) }))}</p>` : '';
   const type = planetOf(person), look = planetLook(state, person), R = HERO_R * SCALE[type];
   // Lit from the upper left, like a portrait.
@@ -317,8 +320,8 @@ function personPane(state, id) {
       <a class="glass-btn small" href="#/" aria-label="${esc(t('closeAria'))}">${icon.down}</a>
       <a class="glass-btn small" href="#/p/${esc(id)}/edit" aria-label="${esc(t('editAria', { name: person.name }))}">${icon.pen}</a>
     </div>
-    <div class="hero"><svg class="hero-planet" viewBox="-80 -54 160 108" data-id="${esc(id)}" data-r="${R.toFixed(2)}" aria-hidden="true">
-      <g class="hero-body">${body}${moons(look.moons, R)}</g></svg></div>
+    <div class="hero"><div class="hero-box"><svg class="hero-planet" viewBox="-80 -54 160 108" data-id="${esc(id)}" data-r="${R.toFixed(2)}" aria-hidden="true">
+      <g class="hero-body">${body}</g></svg>${moonLayers(look.moons, R, 200 / 160)}</div></div>
     <div class="page-head"><h1 class="hand name">${esc(person.name)}</h1></div>
     <p class="page-meta">${esc(t('group_' + person.group))} · ${esc(t('talkRhythm', { rhythm: formatRhythm(person.cadenceDays) }))}</p>
     <p class="page-meta sub">${esc(t('knownFor', { n: core.yearsKnown(person, today()) }))} · ${esc(t('talksRecent', { n: core.recentTalks(state, id, today()) }))}</p>
@@ -326,11 +329,11 @@ function personPane(state, id) {
     ${toastHtml(' light')}
     ${asksSticky(state, person)}
     ${knownCard(state, person)}
-    <h2 class="label pages-h">${esc(t('pagesH'))}</h2>
-    <ol class="entries">${list}</ol>
+    <div class="sec-top pages-h"><h2 class="sec-title">${esc(t('pagesH'))}</h2>${entries.length ? `<button type="button" class="add-link dark" data-action="edit-entries" data-id="${esc(id)}">${esc(t(editing ? 'done' : 'editList'))}</button>` : ''}</div>
+    <ol class="entries${editing ? ' editing' : ''}">${list}</ol>
     ${facts}
     <div class="actions"><div class="glass-bar">
-      <a class="btn clear" href="#/p/${esc(id)}/note">${esc(t('justNote'))}</a>
+      <a class="btn soft" href="#/p/${esc(id)}/note">${esc(t('justNote'))}</a>
       <a class="btn ink" href="#/p/${esc(id)}/talk">${esc(t('weTalked'))}</a>
     </div></div>`;
 }
@@ -594,6 +597,7 @@ function render({ force = false } = {}) {
   try {
     const state = store.load();
     if (r.person && !state.people.some(p => p.id === r.person)) { location.hash = '#/'; return; }
+    if (ui.editEntries && ui.editEntries !== r.person) ui.editEntries = null;    // Edit ends with the page
     let card = r.card ? cardFor(state, r) : null;
     // First time the app opens: the welcome sheet, over the orbit.
     if (!card && !store.meta().introSeen) card = { ...introCard(location.hash || '#/'), key: 'intro' };
@@ -766,6 +770,9 @@ app.addEventListener('click', guarded(async e => {
     store.commit(s => core.snooze(s, id, until));
     const d = new Date(until + 'T12:00:00');
     ui.toast = t('snoozed', { day: onWeekday(d) });
+    render();
+  } else if (action === 'edit-entries') {
+    ui.editEntries = ui.editEntries === id ? null : id;
     render();
   } else if (action === 'del-entry') {
     if (!confirm(t('confirmDelEntry'))) return;

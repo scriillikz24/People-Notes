@@ -275,6 +275,16 @@ export function moons(list, R) {
   }).join('')}</g>`;
 }
 
+// The page's big planet keeps its moons as small layers of their own over
+// it (sky.js moves them), so the planet itself is drawn once, not every frame.
+// k: screen px per unit of the planet's drawing.
+export function moonLayers(list, R, k) {
+  if (!list.length) return '';
+  const s = moonSize(R), e = s + 0.8, w = +(2 * e * k).toFixed(1);
+  return `<div class="hero-moons" aria-hidden="true">${list.slice(0, 3).map((m, i, all) =>
+    `<svg class="hmoon" width="${w}" height="${w}" viewBox="${-e} ${-e} ${2 * e} ${2 * e}" data-k="${i}" data-n="${all.length}" data-px="${k}" data-half="${w / 2}"><circle class="moon${m.gold ? ' gold' : ''}" r="${s.toFixed(2)}"/></svg>`).join('')}</div>`;
+}
+
 // The sky by the clock: dawn 5–8, day 8–17, dusk 17–21, night otherwise.
 export const skyPhase = hour => (hour >= 5 && hour < 8 ? 'dawn' : hour >= 8 && hour < 17 ? 'day' : hour >= 17 && hour < 21 ? 'dusk' : 'night');
 

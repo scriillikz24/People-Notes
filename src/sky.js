@@ -37,6 +37,11 @@ const MOON_PERIOD = 7;     // seconds per moon orbit (the inner moon; others a b
 function placeMoons(list, R, clock) {
   for (const m of list) {
     const p = moonPos(R, moonStart(m.k, m.n) + clock * 2 * Math.PI / (MOON_PERIOD * (1 + 0.35 * m.k)));
+    if (m.px) {                                      // a layer of its own: the GPU moves it
+      m.el.style.transform = `translate3d(${(p.x * m.px - m.half).toFixed(2)}px, ${(p.y * m.px - m.half).toFixed(2)}px, 0)`;
+      if (p.behind !== m.behind) { m.behind = p.behind; m.el.style.visibility = p.behind ? 'hidden' : 'visible'; }
+      continue;
+    }
     m.el.setAttribute('cx', p.x.toFixed(2));
     m.el.setAttribute('cy', p.y.toFixed(2));
     m.el.setAttribute('visibility', p.behind ? 'hidden' : 'visible');   // (opacity would cost a compositing node)
@@ -181,7 +186,6 @@ export function pause(on) {
 function frame(now) {
   raf = 0;
   if (!svg || !svg.isConnected) { svg = null; items = []; return; }
-  if (paused && !heroVisible) { last = now; raf = requestAnimationFrame(frame); return; }
   if (now - last < IDLE_STEP && !lively()) { raf = requestAnimationFrame(frame); return; }
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if ((checkIn -= dt) <= 0) {
@@ -192,7 +196,8 @@ function frame(now) {
     heroVisible = !covered && open && !!heroSvg?.isConnected;
   }
   if (heroVisible) { heroClock += dt; placeMoons(heroMoons, heroR, heroClock); }
-  if (visible) {
+  // (Paused while a page opens over the orbit; the page's moons still turn.)
+  if (visible && !paused) {
     moonClock += dt;
     const fade = Math.exp(-dt / SPIN_FADE);
     for (const it of items) {
@@ -359,7 +364,7 @@ function listen() {
 // while the page is open.
 export function attachHero(el) {
   heroSvg = el || null;
-  heroMoons = el ? moonsOf(el) : [];
+  heroMoons = el ? [...(el.parentNode?.querySelectorAll('.hmoon') || [])].map(m => ({ el: m, k: +m.dataset.k, n: +m.dataset.n, px: +m.dataset.px, half: +m.dataset.half, behind: null })) : [];
   heroR = el ? +el.dataset.r : 0;
   if (heroMoons.length) placeMoons(heroMoons, heroR, heroClock);
   if (el && !raf && !reduced()) { last = performance.now(); raf = requestAnimationFrame(frame); }
