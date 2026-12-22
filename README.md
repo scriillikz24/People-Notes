@@ -79,7 +79,7 @@ blending layers, not the app's code. So:
 
 ## A person's page
 
-Mostly handwriting on plain paper. Under the name, one line says when you last
+Your words on plain paper; only the name is handwritten. Under the name, one line says when you last
 talked; its dot is the colour of how that compares to your rhythm. Then only
 the sections that have something in them (Next time, ask; Things I know;
 Pages), with small grey titles and no boxes. One quiet line in the middle adds
@@ -168,7 +168,7 @@ running. Your notes are kept.
 | `src/orbit.js` | Turns "days since you talked ÷ their rhythm" into a place on the orbit; keeps dots and names apart. |
 | `src/store.js` | Saves to `localStorage` (`peopleNotes.v2`); re-reads before every write so two tabs never overwrite each other. If the saved data can't be read, it writes nothing and the app shows a screen to save the raw data instead. |
 | `src/app.js` | The screens: orbit home, person page, write a page, add/edit, backup. |
-| `src/app.css`, `src/fonts.css`, `fonts/` | The look. Fonts are bundled with Cyrillic, except Space Grotesk, which has none, so Russian falls back to the system font there (SIL Open Font License, see `fonts/LICENSE-*`). |
+| `src/app.css`, `src/fonts.css`, `fonts/` | The look. Names are in handwriting (Caveat, bundled with Cyrillic, SIL Open Font License, see `fonts/LICENSE-caveat.txt`); everything else, your notes included, is in the system font. |
 | `sw.js`, `manifest.webmanifest` | Offline cache and Home Screen install. |
 
 A **talk** ("We talked") resets someone's clock and pulls them back to the

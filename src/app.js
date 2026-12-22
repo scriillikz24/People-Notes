@@ -12,7 +12,7 @@ import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '3.2.0';
+const APP_VERSION = '3.3.0';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null, editEntries: null };
 
@@ -220,7 +220,7 @@ function baseView(state, rows) {
 // The card resting low: today's person (or how to start).
 function peekPane(state, rows) {
   if (!rows.length) {
-    return { id: null, html: `<p class="hand big">${esc(t('emptyBig'))}</p>
+    return { id: null, html: `<p class="text big">${esc(t('emptyBig'))}</p>
       <p class="small">${esc(t('emptySmall'))}</p>
       <a class="btn ink" href="#/add">${esc(t('addPerson'))}</a>` };
   }
@@ -240,17 +240,17 @@ function peekPane(state, rows) {
   let ask = '';
   if (followUp) {
     const when = whenText({ ask: followUp, ...core.phaseOf(followUp, td) });
-    ask = `<div class="sticky follow"><span class="sticky-label">${icon.spark} ${esc(t('askHowItWent'))} · ${esc(when)}</span><span class="hand">${esc(followUp.text)}</span></div>`;
+    ask = `<div class="sticky follow"><span class="sticky-label">${icon.spark} ${esc(t('askHowItWent'))} · ${esc(when)}</span><span class="text">${esc(followUp.text)}</span></div>`;
   } else {
     const next = core.openAsks(state, person.id, td).find(x => x.phase !== 'upcoming');
-    if (next) ask = `<div class="sticky small-sticky"><span class="sticky-label">${esc(t('ask'))}</span><span class="hand">${esc(next.ask.text)}</span></div>`;
+    if (next) ask = `<div class="sticky small-sticky"><span class="sticky-label">${esc(t('ask'))}</span><span class="text">${esc(next.ask.text)}</span></div>`;
   }
   const later = status.ratio >= 1 || followUp ? `<button class="btn ghost" data-action="later" data-id="${esc(person.id)}">${esc(t('later'))}</button>` : '';
   const bdays = core.upcomingBirthdays(state, td, 14);
   const bday = bdays.length ? `<p class="small">${icon.cal} ${esc(t('bday', { name: bdays[0].person.name, n: bdays[0].inDays }))}</p>` : '';
   return { id: person.id, html: `<div class="drawer-head"><span class="hand name">${esc(person.name)}</span><span class="meta">${meta}</span></div>
     ${note}
-    ${last ? `<p class="hand line">${esc(last.text)}</p>` : ''}
+    ${last ? `<p class="text line">${esc(last.text)}</p>` : ''}
     ${ask}
     ${bday}
     <div class="row">${later}<a class="btn ink grow" href="#/p/${esc(person.id)}">${esc(t('openPage', { name: person.name.split(' ')[0] }))}</a></div>` };
@@ -268,7 +268,7 @@ function asksSection(state, person, editing) {
   return pageSection('asks-h', t('nextTimeAsk'), core.openAsks(state, person.id, today()).map(x => {
     const when = whenText(x);
     const cls = x.phase === 'ready' ? ' ready' : x.phase === 'today' ? ' now' : x.phase === 'upcoming' ? ' later' : '';
-    return `<li class="pg-row ask${cls}"><span class="pg-main"><span class="hand">${esc(x.ask.text)}</span>
+    return `<li class="pg-row ask${cls}"><span class="pg-main"><span class="text">${esc(x.ask.text)}</span>
       ${when ? `<span class="when">${x.phase === 'ready' ? icon.spark + ' ' : ''}${esc(when)}</span>` : ''}</span>
       ${editing ? `<button class="del-entry" data-action="drop-ask" data-id="${esc(x.ask.id)}" aria-label="${esc(t('dropAskAria', { text: x.ask.text }))}">${icon.minus}</button>` : ''}
     </li>`;
@@ -283,7 +283,7 @@ function knownSection(state, person) {
     return `<li class="pg-row known-item ink-${ink.level}">
       <a class="pg-main known-text" href="${href}">
         ${f.question ? `<span class="known-q">${esc(f.question)}</span>` : ''}
-        <span class="hand">${esc(f.text)}</span>
+        <span class="text">${esc(f.text)}</span>
         ${ink.level ? `<span class="known-age">${esc(t('asOf', { date: monthYear(f.confirmedOn) }))}</span>` : ''}
       </a>
       ${ink.stale ? `<div class="still"><span>${esc(t('stillTrue'))}</span>
@@ -306,7 +306,7 @@ function personPane(state, id) {
     const ch = e.kind === 'note' ? 'note' : (e.channel || 'other');
     return `<li class="pg-row entry"><span class="pg-main">
         <span class="entry-when">${esc(longDate(e.date))} · ${esc(t('ch_' + ch))}</span>
-        ${e.text ? `<span class="hand">${esc(e.text)}</span>` : ''}</span>
+        ${e.text ? `<span class="text">${esc(e.text)}</span>` : ''}</span>
       ${editing ? `<button class="del-entry" data-action="del-entry" data-id="${esc(e.id)}" aria-label="${esc(t('delEntryAria', { date: longDate(e.date) }))}">${icon.minus}</button>` : ''}
     </li>`;
   }).join('');
@@ -366,7 +366,7 @@ function newAskFields({ label = t('nextTimeAsk'), autofocus = false } = {}) {
     <legend class="sticky-label">${esc(label)}</legend>
     <div class="ask-rows">
       <div class="ask-row">
-        <input name="newAsk" class="hand" maxlength="120" autocomplete="off" placeholder="${esc(t('askPlaceholder'))}" aria-label="${esc(t('askAria'))}"${autofocus ? ' autofocus' : ''}>
+        <input name="newAsk" class="text" maxlength="120" autocomplete="off" placeholder="${esc(t('askPlaceholder'))}" aria-label="${esc(t('askAria'))}"${autofocus ? ' autofocus' : ''}>
         <label class="ask-on"><span>${esc(t('whenIsIt'))}</span><input type="date" name="newAskOn" aria-label="${esc(t('whenIsItAria'))}"></label>
       </div>
     </div>
@@ -395,8 +395,8 @@ function writeCard(state, id, kind) {
         const k = esc(x.ask.id), when = whenText(x);
         return `<div class="ask-item">
           <input type="checkbox" id="asked-${k}" name="asked" value="${k}">
-          <label for="asked-${k}"><span class="hand">${esc(x.ask.text)}</span>${when ? ` <span class="when">${x.phase === 'ready' ? icon.spark + ' ' : ''}${esc(when)}</span>` : ''}</label>
-          <input class="answer hand" name="answer-${k}" maxlength="200" autocomplete="off" placeholder="${esc(t('answerPlaceholder'))}" aria-label="${esc(t('answerAria', { text: x.ask.text }))}">
+          <label for="asked-${k}"><span class="text">${esc(x.ask.text)}</span>${when ? ` <span class="when">${x.phase === 'ready' ? icon.spark + ' ' : ''}${esc(when)}</span>` : ''}</label>
+          <input class="answer text" name="answer-${k}" maxlength="200" autocomplete="off" placeholder="${esc(t('answerPlaceholder'))}" aria-label="${esc(t('answerAria', { text: x.ask.text }))}">
         </div>`;
       }).join('')}
       <p class="hint">${esc(t('didAskHint'))}</p>
@@ -407,13 +407,13 @@ function writeCard(state, id, kind) {
       ${stripSvg(status, { width: 306, after: true })}
     </div>` : '';
   return { parent, html: `${cardBar({ parent, title: person.name, right: saveBtn('write') })}
-    <h1 class="hand title-hand">${esc(t(talk ? 'titleTalk' : 'titleNote'))}</h1>
+    <h1 class="title-big">${esc(t(talk ? 'titleTalk' : 'titleNote'))}</h1>
     <p class="card-sub">${esc(todayLong())}</p>
     <form id="write" data-id="${esc(id)}" data-kind="${kind}" novalidate>
       ${chips}
       <label class="field">
         <span class="label">${esc(t(talk ? 'labelTalk' : 'labelNote'))}</span>
-        <textarea name="text" class="hand writing" rows="4" maxlength="1000" placeholder="${esc(t(talk ? 'phTalk' : 'phNote'))}"></textarea>
+        <textarea name="text" class="text writing" rows="4" maxlength="1000" placeholder="${esc(t(talk ? 'phTalk' : 'phNote'))}"></textarea>
       </label>
       ${keep}
       ${asked}
@@ -431,7 +431,7 @@ function askCard(state, id) {
   const person = state.people.find(p => p.id === id);
   const parent = '#/p/' + id;
   return { parent, html: `${cardBar({ parent, title: person.name, right: saveBtn('ask') })}
-    <h1 class="hand title-hand">${esc(t('nextTimeAsk'))}</h1>
+    <h1 class="title-big">${esc(t('nextTimeAsk'))}</h1>
     <form id="ask" data-id="${esc(id)}" novalidate>
       ${newAskFields({ label: t('askLabel', { name: person.name.split(' ')[0] }), autofocus: true })}
       <p class="error" role="alert" hidden></p>
@@ -444,12 +444,12 @@ function factCard(state, id, factId) {
   if (factId && !fact) return null;
   const parent = '#/p/' + id;
   return { parent, html: `${cardBar({ parent, title: person.name, right: saveBtn('fact') })}
-    <h1 class="hand title-hand">${esc(t(fact ? 'factTitleEdit' : 'factTitleNew'))}</h1>
+    <h1 class="title-big">${esc(t(fact ? 'factTitleEdit' : 'factTitleNew'))}</h1>
     <form id="fact" data-id="${esc(id)}" data-fact="${esc(factId || '')}" novalidate>
-      ${fact?.question ? `<p class="small">${esc(t('answerTo'))} <span class="hand q-hand">${esc(fact.question)}</span></p>` : ''}
+      ${fact?.question ? `<p class="small">${esc(t('answerTo'))} <span class="text q-text">${esc(fact.question)}</span></p>` : ''}
       <label class="field">
         <span class="label">${esc(t('factLabel', { name: person.name.split(' ')[0] }))}</span>
-        <textarea name="text" class="hand writing short" rows="2" maxlength="200" placeholder="${esc(t('factPlaceholder'))}">${fact ? esc(fact.text) : ''}</textarea>
+        <textarea name="text" class="text writing short" rows="2" maxlength="200" placeholder="${esc(t('factPlaceholder'))}">${fact ? esc(fact.text) : ''}</textarea>
       </label>
       ${fact ? `<p class="small">${esc(t('factLastKnown', { date: longDate(fact.confirmedOn) }))}</p>` : ''}
       <p class="error" role="alert" hidden></p>
@@ -476,7 +476,7 @@ function personCard(state, id) {
   const months = monthNames();
   const parent = person ? '#/p/' + id : '#/';
   return { parent, html: `${cardBar({ parent, title: person ? person.name : '', right: saveBtn('person', person ? t('save') : t('add')) })}
-    <h1 class="hand title-hand">${esc(t(person ? 'titleEditPerson' : 'titleNewPerson'))}</h1>
+    <h1 class="title-big">${esc(t(person ? 'titleEditPerson' : 'titleNewPerson'))}</h1>
     <form id="person" data-id="${esc(id || '')}" novalidate>
       <label class="field"><span class="label">${esc(t('name'))}</span>
         <input name="name" class="hand name-input" value="${esc(p.name)}" maxlength="60" autocomplete="off" autocapitalize="words" required></label>
@@ -533,7 +533,7 @@ function settingsCard(state) {
         <span></span><span class="nav-title">${esc(t('settings'))}</span>
         <a class="glass-btn tinted" href="#/" aria-label="${esc(t('done'))}">${icon.ok}</a>
       </div></div>
-    <h1 class="hand title-hand">${esc(t('settings'))}</h1>
+    <h1 class="title-big">${esc(t('settings'))}</h1>
     <h2 class="group-h">${esc(t('titleBackup'))}</h2>
     <div class="group">
       <div class="cell"><span>${esc(t('notebookRow'))}</span><span class="cell-value">${esc(t('backupCounts', { p: state.people.length, e: state.entries.length }))}</span></div>
@@ -555,7 +555,7 @@ function settingsCard(state) {
 // is written while this is up, so the data stays as it was.
 function rescueView(err) {
   return `<main class="paper write">
-    <h1 class="hand title-hand">${esc(t('rescueTitle'))}</h1>
+    <h1 class="title-big">${esc(t('rescueTitle'))}</h1>
     <p class="body">${t('rescueBody', { msg: esc(t(err.message)) })}</p>
     <p class="body">${esc(t('rescueBody2'))}</p>
     <button class="btn ink big-btn" data-action="export-raw">${icon.save} ${esc(t('rescueSave'))}</button>

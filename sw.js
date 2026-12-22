@@ -1,11 +1,7 @@
 // Offline cache. Bump VERSION on every release so phones pick up new files.
-const VERSION = 'people-notes-3.2.0';
+const VERSION = 'people-notes-3.3.0';
 const FONTS = ['caveat-latin-500-normal', 'caveat-latin-ext-500-normal', 'caveat-latin-700-normal', 'caveat-latin-ext-700-normal',
-  'lora-latin-400-normal', 'lora-latin-ext-400-normal', 'lora-latin-400-italic', 'lora-latin-ext-400-italic',
-  'lora-latin-600-normal', 'lora-latin-ext-600-normal',
-  'space-grotesk-latin-400-normal', 'space-grotesk-latin-ext-400-normal', 'space-grotesk-latin-500-normal',
-  'space-grotesk-latin-ext-500-normal', 'space-grotesk-latin-600-normal', 'space-grotesk-latin-ext-600-normal',
-  'caveat-cyrillic-500-normal', 'caveat-cyrillic-700-normal', 'lora-cyrillic-400-normal', 'lora-cyrillic-400-italic', 'lora-cyrillic-600-normal'
+  'caveat-cyrillic-500-normal', 'caveat-cyrillic-700-normal',
 ].map(f => `./fonts/${f}.woff2`);
 const FILES = ['./', './index.html', './manifest.webmanifest', './src/app.js', './src/app.css', './src/fonts.css',
   './src/core.js', './src/store.js', './src/orbit.js', './src/i18n.js', './src/sheet.js', './src/planets.js', './src/sky.js', './src/camera.js', './src/hero.js',

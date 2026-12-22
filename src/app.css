@@ -36,7 +36,10 @@ button { cursor: pointer; }
 a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+/* Handwriting is for names; what you write is in the system font, easy to
+   read however long it gets. */
 .hand { font-family: var(--hand); font-weight: 500; }
+.text { font-family: var(--ui); font-weight: 400; font-size: 17px; line-height: 24px; letter-spacing: -.01em; }
 .faint { color: var(--label-2); }
 
 .paper {
@@ -118,10 +121,10 @@ a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none
 .big-btn { width: 100%; min-height: 52px; }
 
 .sticky { background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,0) 35%), var(--sticky); padding: 12px 16px; transform: rotate(-.6deg); border-radius: 4px; box-shadow: var(--sticky-shadow); display: flex; flex-direction: column; gap: 2px; }
-.sticky .hand { font-size: 22px; line-height: 26px; margin: 0; color: var(--ink); }
+.sticky .text { font-size: 17px; line-height: 24px; margin: 0; color: var(--ink); }
 .sticky-label { font-size: 12px; font-weight: 600; color: var(--sticky-ink); margin: 0; }
 .small-sticky { flex-direction: row; align-items: baseline; gap: 8px; padding: 8px 12px; transform: rotate(-.6deg); }
-.small-sticky .hand { font-size: 21px; line-height: 24px; }
+.small-sticky .text { font-size: 17px; line-height: 24px; }
 
 .toast { margin: 0; align-self: flex-start; font-size: 14px; font-weight: 500; padding: 8px 14px; border-radius: 999px; display: flex; gap: 8px; align-items: center;
   color: var(--star);
@@ -202,8 +205,8 @@ a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none
 /* ---------- the card resting low (drawer) ---------- */
 .drawer-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .peek .name { font-size: 34px; font-weight: 700; line-height: 1; }
-.peek .line { font-size: 22px; line-height: 26px; margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.peek .big { font-size: 28px; line-height: 32px; margin: 4px 0 0; }
+.peek .line { font-size: 17px; line-height: 24px; margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.peek .big { font-size: 22px; line-height: 28px; font-weight: 600; margin: 4px 0 0; }
 
 /* ---------- the card open (a person's page) ---------- */
 /* Page header, centred like a contact card: the planet, the name, two lines. */
@@ -291,7 +294,7 @@ a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none
 .nav-btn:active { opacity: .4; }
 .nav-btn.strong { justify-self: end; font-weight: 600; }
 .nav-title { font-size: 17px; font-weight: 600; text-align: center; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.title-hand { margin: 4px 0 0; font-size: 46px; line-height: 1; font-weight: 700; }
+.title-big { margin: 10px 0 0; font-size: 32px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; }
 .card-sub { margin: -10px 0 0; font-size: 15px; color: var(--label-2); }
 .modal form { display: flex; flex-direction: column; gap: 18px; }
 fieldset { border: none; margin: 0; padding: 0; min-width: 0; }
@@ -320,7 +323,8 @@ fieldset { border: none; margin: 0; padding: 0; min-width: 0; }
 
 textarea, input[type=text], input:not([type]), input[type=date], select { background: transparent; border: none; border-bottom: 1px solid var(--sep); border-radius: 0; padding: 4px 0; font-size: 17px; color: var(--ink); }
 textarea { resize: none; width: 100%; }
-textarea.hand, .name-input { font-size: 24px; line-height: 32px; border-bottom: none; }
+.name-input { font-size: 26px; line-height: 32px; border-bottom: none; }
+textarea.text { font-size: 17px; line-height: 24px; border-bottom: none; }
 input.name-input { font-size: 34px; border-bottom: 1px solid var(--sep); }
 .writing { min-height: 128px; }
 select { min-height: 40px; -webkit-appearance: none; appearance: none; background: var(--fill); border: 0; border-radius: 10px; padding: 0 14px; font-size: 16px; }
@@ -349,7 +353,7 @@ button.cell:active, label.cell:active { background: var(--press); }
 .spark-ico { vertical-align: -1px; flex-shrink: 0; }
 .sticky.follow { gap: 4px; padding: 10px 14px; transform: rotate(-.6deg); }
 .sticky.follow .sticky-label { display: flex; gap: 6px; align-items: center; }
-.sticky.follow .hand { font-size: 23px; line-height: 26px; }
+.sticky.follow .text { font-size: 17px; line-height: 24px; }
 
 .sticky-top, .known-top { display: flex; justify-content: space-between; align-items: center; min-height: 32px; }
 .add-link { display: inline-flex; align-items: center; gap: 3px; min-height: 36px; padding: 0 2px 0 10px; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 500; color: var(--sticky-ink); }
@@ -362,9 +366,9 @@ button.cell:active, label.cell:active { background: var(--press); }
 
 .known-q::after { content: ' →'; }
 /* Ink fades with age: fresh, under a year, under 18 months, older. */
-.ink-1 .known-text .hand { opacity: .78; }
-.ink-2 .known-text .hand { opacity: .6; }
-.ink-3 .known-text .hand { opacity: .45; }
+.ink-1 .known-text .text { opacity: .78; }
+.ink-2 .known-text .text { opacity: .6; }
+.ink-3 .known-text .text { opacity: .45; }
 .still { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--label-2); }
 .pill { min-height: 32px; padding: 0 14px; border-radius: 16px; border: 0; background: var(--fill); font-size: 14px; font-weight: 600; color: var(--ink); display: inline-flex; align-items: center; }
 .pill:active { opacity: .6; }
@@ -373,7 +377,7 @@ button.cell:active, label.cell:active { background: var(--press); }
 .new-asks legend + * { clear: both; }
 .ask-rows { display: flex; flex-direction: column; gap: 10px; }
 .ask-row { display: flex; flex-direction: column; gap: 4px; }
-.ask-row input[name=newAsk] { font-size: 22px; line-height: 28px; border-bottom: 1.5px dashed var(--sticky-line-2); width: 100%; }
+.ask-row input[name=newAsk] { font-size: 17px; line-height: 24px; border-bottom: 1.5px dashed var(--sticky-line-2); width: 100%; }
 .ask-on { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--sticky-ink); }
 .ask-on input[type=date] { min-height: 34px; font-size: 15px; background: var(--sticky-fill); }
 .link-btn { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0; border: none; background: none; color: var(--sticky-ink); font-size: 15px; font-weight: 600; }
@@ -388,13 +392,13 @@ button.cell:active, label.cell:active { background: var(--press); }
 .ask-item input[type=checkbox]:checked::after, .check-line input:checked::after { content: ''; width: 10px; height: 6px; border: 2px solid var(--on-ink); border-top: 0; border-right: 0; transform: translateY(-1px) rotate(-45deg); }
 .ask-item label { min-height: 40px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 4px 0; }
 .ask-item label .when { line-height: 18px; }
-.ask-item label .hand { font-size: 22px; line-height: 26px; }
-.ask-item .answer { display: none; grid-column: 2; font-size: 21px; width: 100%; }
+.ask-item label .text { font-size: 17px; line-height: 24px; }
+.ask-item .answer { display: none; grid-column: 2; font-size: 17px; width: 100%; }
 .ask-item input[type=checkbox]:checked ~ .answer { display: block; }
-.ask-item input[type=checkbox]:checked + label .hand { text-decoration: line-through; text-decoration-color: var(--strike); }
+.ask-item input[type=checkbox]:checked + label .text { text-decoration: line-through; text-decoration-color: var(--strike); }
 .check-line { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15px; color: var(--ink-2); }
 .writing.short { min-height: 72px; }
-.q-hand { font-size: 20px; color: var(--ink); }
+.q-text { font-size: 15px; color: var(--ink); }
 
 /* Rescue screen (no stage) */
 .write { min-height: 100dvh; padding: calc(16px + var(--safe-top)) 24px calc(24px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 12px; }
@@ -512,7 +516,7 @@ button.cell:active, label.cell:active { background: var(--press); }
 /* The orbit's glass edge goes while the orbit recedes. */
 .base.receding .edge-glass { opacity: 0; visibility: hidden; transition: opacity .15s, visibility 0s .15s; }
 
-/* ================= A person's page: handwriting on plain paper. No boxes,
+/* ================= A person's page: your words on plain paper. No boxes,
    no tiles; one accent (the talk button). Titles, dates and tools are small
    and grey, so what you wrote is what you see. ================= */
 .full { gap: 0; background-image: none; }
@@ -526,10 +530,10 @@ button.cell:active, label.cell:active { background: var(--press); }
 .pg-list { list-style: none; margin: 0; padding: 0; }
 .pg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; padding: 7px 0; }
 .pg-main { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
-.pg-row .hand { font-size: 24px; line-height: 30px; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pg-row .text { font-size: 17px; line-height: 24px; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 .pg-row .when { font-size: 13px; color: var(--label-2); }
 .ask.ready .when { color: var(--hot); font-weight: 600; }
-.ask.later .hand { opacity: .7; }
+.ask.later .text { opacity: .7; }
 .known-q, .known-age, .entry-when { font-size: 13px; color: var(--label-2); }
 .known-text { min-height: 34px; justify-content: center; }
 .known-text:active { opacity: .6; }
