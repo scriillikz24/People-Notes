@@ -10,7 +10,11 @@
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const FLICK = 700;   // px/s: faster than this, the direction decides
+const FLICK = 450;   // px/s: faster than this, the direction decides
+const PULL = 90;     // px: dragged further than this, it goes on to the next place
+// A small pull changes nothing yet: until the page is this far open, the
+// drawer's text stays as it is and the planet stays on its orbit.
+export const LIFT = 0.12;
 
 const S = {
   stage: null, base: null, scrim: null, card: null, peek: null, full: null, host: null,
@@ -194,10 +198,11 @@ function pose(y) {
     [S.inner, { transform: `scale(${(1 / sx).toFixed(5)}, ${(1 / sy).toFixed(5)})` }],
     [S.base, { transform: `translate3d(0px, ${r.dy.toFixed(2)}px, 0px) scale(${r.scale.toFixed(4)})` }],
     [S.scrim, { opacity: (p * 0.45).toFixed(3) }],
-    // One after the other, so the two never show at once.
-    [S.peek, { opacity: S.noPeek ? '0.000' : Math.min(clamp(1 - p / 0.2), clamp(1 - tuck * 1.6)).toFixed(3) }],
+    // The drawer's text gives way to the page as it comes up: quickly, so
+    // the two are never read on top of each other.
+    [S.peek, { opacity: S.noPeek ? '0.000' : Math.min(clamp(1 - (p - LIFT) / 0.13), clamp(1 - tuck * 1.6)).toFixed(3) }],
     // Never quite 0: a layer that is fully transparent may not be drawn ahead.
-    [S.full, { opacity: Math.max(0.002, clamp((p - 0.2) / 0.38)).toFixed(3) }]
+    [S.full, { opacity: Math.max(0.002, clamp((p - 0.21) / 0.25)).toFixed(3) }]
   ];
   if (S.orbit) list.push([S.orbit, { transform: `translate3d(0px, ${shiftOf(y).toFixed(2)}px, 0px)` }]);
   const flyer = hooks.flyer(p, y - S.yFull, shiftOf(y));      // the planet on its way
@@ -236,7 +241,7 @@ function moveTo(mode, v0 = 0, hold = false) {
   S.noPeek = (mode === 'full' || S.y < S.yPeek - 1) && S.low === 'min' && mode !== 'peek' && +S.peek.style.opacity < 0.05;
   moving(true);
   rest(false);
-  const flies = mode === 'full' || openness(S.y) > 0;         // (tucking away moves no planet)
+  const flies = mode === 'full' || openness(S.y) > LIFT;         // (tucking away moves no planet)
   if (flies) hooks.onTakeOff(openness(S.y), S.fullId, S.y - S.yFull, shiftOf(S.y));
   let over = false;
   const stop = glide(S.y, to, v0, pose, () => { over = true; S.stop = null; S.noPeek = false; apply(to); moving(false); settleFlags(); }, hold);
@@ -440,13 +445,16 @@ export function initSheet(h) {
       return;
     }
     // Where would the card come to rest if it kept gliding? Go to the
-    // nearest resting place, like iOS; a clear flick always moves at least
+    // nearest resting place, like iOS, and a clear pull is enough to go on to
+    // the next one; a clear flick always moves at least
     // one place its way, but never skips one (tucked → page goes via drawer).
     const stops = [['full', S.yFull], ['peek', S.yPeek], ['min', S.yMin]].filter(([m]) => m !== 'full' || S.fullId);
     const proj = S.y + v * 0.3;
     const nearest = list => list.reduce((a, b) => (Math.abs(b[1] - proj) < Math.abs(a[1] - proj) ? b : a));
     let mode = nearest(stops)[0];
     const here = stops.findIndex(([m]) => m === s.from);
+    const moved = proj - (stops[here]?.[1] ?? proj);
+    if (mode === s.from && Math.abs(moved) > PULL) mode = stops[here + (moved < 0 ? -1 : 1)]?.[0] || mode;
     if (Math.abs(v) > FLICK && here >= 0) {
       const next = stops[here + (v < 0 ? -1 : 1)];
       if (next) mode = next[0];

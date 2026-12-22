@@ -222,7 +222,7 @@ a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none
 .hero-planet.away { visibility: hidden; }
 .hero-fly { position: fixed; left: 0; top: 0; width: 160px; height: 108px; z-index: 40; transform-origin: 0 0; pointer-events: none; overflow: visible; will-change: transform; }
 /* In flight the planet leaves its name behind; moons come back softly. */
-.planet.flying .pl { visibility: hidden; }
+.planet.flying .pl { opacity: 0; transition: opacity .22s .06s; }
 .planet .hero-moons, .planet .spark-at, .hero-moons { transition: opacity .3s; }
 .planet.flying .hero-moons, .planet.flying .spark-at { opacity: 0; transition: none; }
 .page-head { display: flex; justify-content: center; }
@@ -592,3 +592,5 @@ button.cell:active, label.cell:active { background: var(--press); }
 .full .page-head .name { transition: opacity .15s; }
 .card.titled .full .page-head .name { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .full .page-head .name { transition: none; } }
+
+.hero-fly .shade { transform-origin: 0 0; transition: transform .35s ease-out; }

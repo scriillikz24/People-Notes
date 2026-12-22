@@ -22,7 +22,7 @@ const HEADER_LIGHT = -135;   // the page lights its planet from the upper left
 // Following a finger: start or end the flight as the card leaves or reaches
 // a resting place. (flyer() then says where the planet is.)
 export function progress(p, id, cardDy = 0, shift = 0) {
-  if (!id || p <= 0.001 || p >= 0.999) { land(); return; }
+  if (!id || p <= sheet.LIFT || p >= 0.999) { land(p < 0.5); return; }
   takeOff(p, id, cardDy, shift);
 }
 
@@ -44,17 +44,24 @@ export function takeOff(p, id, cardDy = 0, shift = 0) {
   const el = header.cloneNode(true);
   el.removeAttribute('data-id');
   el.setAttribute('class', 'hero-fly');
-  // The light is set once (the page's, from the upper left): changing it as
-  // it flies would redraw the planet every frame; on a small orbit planet
-  // the switch can't be seen.
-  el.querySelector('.shade')?.setAttribute('transform', `rotate(${HEADER_LIGHT})`);
+  // On the orbit the light comes from the sun, on the page from the upper
+  // left: it turns from one to the other as the planet sets off.
+  const shade = el.querySelector('.shade');
+  if (shade) {
+    const a = p > 0.5 ? HEADER_LIGHT : at.light, z = p > 0.5 ? at.light : HEADER_LIGHT;
+    shade.removeAttribute('transform');
+    shade.style.transform = `rotate(${a.toFixed(1)}deg)`;
+    const turn = ((z - a) % 360 + 540) % 360 - 180;      // the short way round
+    requestAnimationFrame(() => requestAnimationFrame(() => { shade.style.transform = `rotate(${(a + turn).toFixed(1)}deg)`; }));
+  }
   // The rising card's header passes the planet's height at p = meet. The
   // planet waits on its orbit until about then, and rides along from there
   // (blending evenly all the way would swing it below its orbit and back).
-  const meet = Math.min(0.75, Math.max(0.25, 1 - (from.y - to.y) / sheet.travel()));
+  const meet = Math.min(0.75, Math.max(sheet.LIFT + 0.25, 1 - (from.y - to.y) / sheet.travel()));
   fly = { id, el, origin, from, to, R, shift, meet };
   el.style.transform = where(p, cardDy, shift);
   document.body.appendChild(el);
+  if (p < 0.5) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 });     // (the orbit's own fades out under it)
   header.classList.add('away');
   sky.hide(id, true);
 }
@@ -75,9 +82,12 @@ function where(p, cardDy, shift) {
 // For sheet.js: the flying planet and its place, or null when none flies.
 export const flyer = (p, cardDy, shift) => (fly ? [fly.el, { transform: where(p, cardDy, shift) }] : null);
 
-function land() {
+function land(home = false) {
   if (!fly) return;
-  fly.el.remove();
+  // Back on the orbit, where the planet may be dimmer: melt into it.
+  const el = fly.el;
+  if (home && el.animate) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }).onfinish = () => el.remove();
+  else el.remove();
   sky.hide(fly.id, false);
   document.querySelectorAll('.hero-planet.away').forEach(h => h.classList.remove('away'));
   fly = null;

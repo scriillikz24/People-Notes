@@ -12,7 +12,7 @@ import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '3.3.0';
+const APP_VERSION = '3.3.1';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null, editEntries: null };
 
@@ -880,7 +880,7 @@ sheet.initSheet({
   // Filled in as soon as the drawer starts moving up, so the page is there.
   fullFor: id => { try { return personPane(store.load(), id); } catch { return ''; } },
   // The person's planet flies between its orbit and the page with the card.
-  onProgress: (p, id, dy, shift) => { hero.progress(p, id, dy, shift); sky.pause(p > 0.01); },
+  onProgress: (p, id, dy, shift) => { hero.progress(p, id, dy, shift); sky.pause(p > sheet.LIFT); },
   onTakeOff: (p, id, dy, shift) => { sky.pause(true); hero.takeOff(p, id, dy, shift); },
   flyer: hero.flyer,
   // Tucked away or not: kept for the next time the app opens.
