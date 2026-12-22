@@ -79,21 +79,13 @@ blending layers, not the app's code. So:
 
 ## A person's page
 
-Laid out like an Apple app on paper. The top buttons stay pinned; scrolled
-past the big name, it shows small between them over a band of glass (like a
-large title collapsing in iOS). Under the name: chips (birthday, years known,
-recent talks), then a panel with how long since you talked, a badge
-(close / ok / due / drifting) and a meter against the rhythm. Then sections
-with bold titles and round glass "+" buttons: Next time, ask (a warm panel),
-Things I know (rows with chevrons), and Pages, each a panel with a coloured
-icon tile for its kind (call, text, met, talked, note), handwriting on its own
-ruled lines; deleting is behind Edit. At the bottom, a Liquid Glass bar.
-
-Glass where it floats over moving words (top band, its buttons, the bottom
-bar) really blurs; panels and chips sit on plain paper, so they get the glass
-look (fill, rim, light on the top edge) without a blur, which would look the
-same there and cost a lot while scrolling. The page's planet is drawn once;
-its moons are small layers that sky.js moves.
+Mostly handwriting on plain paper. Under the name, one line says when you last
+talked; its dot is the colour of how that compares to your rhythm. Then only
+the sections that have something in them (Next time, ask; Things I know;
+Pages), with small grey titles and no boxes. One quiet line in the middle adds
+a question or a fact, and Edit shows the delete buttons. Birthday and years
+known are at the very end. At the bottom: "We talked", and a small button for
+just a note. Scrolled past the name, it shows small between the top buttons.
 
 ## Welcome
 
