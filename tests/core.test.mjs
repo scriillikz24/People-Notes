@@ -83,4 +83,38 @@ ok('remove person removes their entries', () => {
   assert.equal(r.entries.some(e => e.personId === 'tom'), false);
 });
 
+ok('line breaks are kept in talks, notes and facts; extra space is not', () => {
+  const x = C.addEntry(s, { personId: 'tom', kind: 'note', date: '2026-12-01', text: ' one \r\n two   words\n\n\n\nthree ' });
+  const text = x.entries.at(-1).text;
+  assert.equal(text, 'one\ntwo words\n\nthree');
+  assert.equal(C.parseBackup(C.exportJson(x)).entries.at(-1).text, text);
+  assert.equal(C.addFact(s, { personId: 'tom', text: 'a\nb' }).facts.at(-1).text, 'a\nb');
+  assert.equal(C.addPerson(s, { name: 'A\nB' }).people.at(-1).name, 'A B');
+});
+
+ok('an entry can be corrected; its kind stays; a note needs text', () => {
+  const [talk, note] = s.entries;
+  let x = C.updateEntry(s, talk.id, { text: 'New job in Gdynia', date: '2026-11-03', channel: 'meet' }, day('2026-12-05'));
+  assert.deepEqual([x.entries[0].text, x.entries[0].date, x.entries[0].channel, x.entries[0].kind], ['New job in Gdynia', '2026-11-03', 'meet', 'talk']);
+  x = C.updateEntry(s, talk.id, { text: '', date: undefined, channel: null });
+  assert.deepEqual([x.entries[0].text, x.entries[0].date, x.entries[0].channel], ['', '2026-11-01', 'call']);
+  assert.throws(() => C.updateEntry(s, note.id, { text: ' \n ' }), /needs text/);
+  assert.equal(C.updateEntry(s, note.id, { text: 'x', channel: 'call' }).entries[1].channel, null);
+  // An old backup doesn't undo the correction; a newer one brings its own.
+  const fixed = C.updateEntry(s, talk.id, { text: 'fixed' }, day('2026-12-05'));
+  assert.equal(C.mergeBackup(fixed, C.parseBackup(C.exportJson(s))).entries[0].text, 'fixed');
+  assert.equal(C.mergeBackup(s, C.parseBackup(C.exportJson(fixed))).entries[0].text, 'fixed');
+});
+
+ok('a day is the phone\'s day, not the UTC one', () => {
+  const tz = process.env.TZ;
+  try {
+    process.env.TZ = 'Europe/Warsaw';
+    const night = Date.parse('2026-12-22T23:30:00Z');        // 00:30 on the 23rd
+    const x = C.addPerson(C.emptyState(), { id: 'n', name: 'N' }, night);
+    assert.equal(C.addFact(x, { personId: 'n', text: 'f' }, night).facts[0].confirmedOn, '2026-12-23');
+    assert.equal(C.statusOf(x, x.people[0], '2026-12-23').daysSince, 0);
+  } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
+});
+
 console.log(`\n${t} tests passed`);

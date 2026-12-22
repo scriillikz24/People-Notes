@@ -49,4 +49,22 @@ ok('nothing stored yet: an empty notebook', () => {
   assert.deepEqual(S.load(memory()), C.emptyState());
 });
 
+ok('drafts: kept per form, dropped on their own or with a person, forgotten after 30 days', () => {
+  const st = memory(), now = day('2026-12-01');
+  for (const k of ['#/p/a/talk', '#/p/a/ask', '#/p/ab/talk']) S.saveDraft(k, [['text', k]], now, st);
+  assert.deepEqual(S.draft('#/p/a/talk', now, st), [['text', '#/p/a/talk']]);
+  S.dropDraft('#/p/a/talk', {}, now, st);
+  assert.equal(S.draft('#/p/a/talk', now, st), null);
+  S.dropDraft('#/p/a/', { prefix: true }, now, st);
+  assert.equal(S.draft('#/p/a/ask', now, st), null);
+  assert.ok(S.draft('#/p/ab/talk', now, st));
+  assert.equal(S.draft('#/p/ab/talk', day('2027-01-15'), st), null);
+});
+
+ok('a refused write throws SaveError; drafts stay silent', () => {
+  const st = memory(); st.setItem = () => { throw new Error('QuotaExceededError'); };
+  assert.throws(() => S.commit(x => C.addPerson(x, { name: 'A' }), st), S.SaveError);
+  S.saveDraft('#/add', [['name', 'A']], day('2026-12-01'), st);
+});
+
 console.log(`\n${t} tests passed`);

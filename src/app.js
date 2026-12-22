@@ -1,7 +1,7 @@
 // People Notes — the screens. Orbit is the map, the notebook is the memory.
 // Hash routes: #/ (orbit, card low)  #/p/<id> (card open on their page)
 // Cards over them: #/add  #/backup  #/p/<id>/talk|note|edit|ask
-//   #/p/<id>/fact[/<factId>]
+//   #/p/<id>/fact[/<factId>]  #/p/<id>/entry/<entryId>
 import * as core from './core.js';
 import * as store from './store.js';
 import * as sheet from './sheet.js';
@@ -12,9 +12,9 @@ import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '3.3.2';
+const APP_VERSION = '3.4.0';
 const app = document.getElementById('app');
-const ui = { toast: null, move: null, editEntries: null, lastPerson: null };
+const ui = { toast: null, move: null, editEntries: null, lastPerson: null, introSeen: false };
 
 // ---------- helpers ----------
 
@@ -183,14 +183,15 @@ function headline(rows, fus) {
   const followers = [...new Map(fus.map(f => [f.person.id, f.person])).values()];
   if (followers.length === 1) return esc(t('followOne', { name: followers[0].name.split(' ')[0] }));
   if (followers.length > 1) return esc(t('followMany', { n: followers.length }));
-  const drifting = rows.filter(r => r.status.level === 'drifting');
-  const due = rows.filter(r => r.status.level === 'due');
+  // Somebody put off with "Later" isn't named here until their day comes.
+  const drifting = rows.filter(r => r.status.level === 'drifting' && !r.status.snoozed);
+  const due = rows.filter(r => r.status.level === 'due' && !r.status.snoozed);
   const first = r => r.person.name.split(' ')[0];
   if (drifting.length === 1) return esc(t('driftOne', { name: first(drifting[0]) }));
   if (drifting.length > 1) return esc(t('driftMany', { n: drifting.length }));
   if (due.length === 1) return esc(t('dueOne', { name: first(due[0]) }));
   if (due.length > 1) return esc(t('dueMany', { n: due.length }));
-  return esc(t('allClose'));
+  return esc(t(rows.some(r => r.status.ratio >= 1) ? 'allSet' : 'allClose'));
 }
 
 function toastHtml(cls = '') {
@@ -236,8 +237,8 @@ function peekPane(state, rows) {
   const nextUp = r => `<p class="small">${esc(t('nextUpIn', { n: Math.max(1, r.person.cadenceDays - r.status.daysSince) }))}</p>`;
   if (seen && !pick.followUp && pick.status.ratio < 1 && !pick.status.neverLogged) note = nextUp(pick);
   if (!pick) {
-    // Nobody is due: show whoever comes due soonest.
-    const soon = [...rows].sort((a, b) => (a.person.cadenceDays - a.status.daysSince) - (b.person.cadenceDays - b.status.daysSince))[0];
+    // Nobody is due: show whoever comes due soonest (those put off come last).
+    const soon = [...rows].sort((a, b) => (a.status.snoozed - b.status.snoozed) || (a.person.cadenceDays - a.status.daysSince) - (b.person.cadenceDays - b.status.daysSince))[0];
     pick = soon;
     note = nextUp(soon);
   }
@@ -311,9 +312,9 @@ function personPane(state, id) {
   const editing = ui.editEntries === id && canEdit;
   const list = entries.map(e => {
     const ch = e.kind === 'note' ? 'note' : (e.channel || 'other');
-    return `<li class="pg-row entry"><span class="pg-main">
+    return `<li class="pg-row entry"><a class="pg-main entry-link" href="#/p/${esc(id)}/entry/${esc(e.id)}">
         <span class="entry-when">${esc(longDate(e.date))} · ${esc(t('ch_' + ch))}</span>
-        ${e.text ? `<span class="text">${esc(e.text)}</span>` : ''}</span>
+        ${e.text ? `<span class="text">${esc(e.text)}</span>` : ''}</a>
       ${editing ? `<button class="del-entry" data-action="del-entry" data-id="${esc(e.id)}" aria-label="${esc(t('delEntryAria', { date: longDate(e.date) }))}">${icon.minus}</button>` : ''}
     </li>`;
   }).join('');
@@ -434,6 +435,30 @@ function writeCard(state, id, kind) {
     </form>` };
 }
 
+// Correct a talk or a note.
+function entryCard(state, id, entryId) {
+  const person = state.people.find(p => p.id === id);
+  const e = state.entries.find(x => x.id === entryId && x.personId === id);
+  if (!e) return null;
+  const parent = '#/p/' + id, talk = e.kind === 'talk';
+  return { parent, html: `${cardBar({ parent, title: person.name, right: saveBtn('entry') })}
+    <h1 class="title-big">${esc(t('titleEditEntry'))}</h1>
+    <form id="entry" data-id="${esc(id)}" data-entry="${esc(e.id)}" novalidate>
+      ${talk ? seg('channel', ['call', 'text', 'meet'].map(v => [v, t('chip_' + v)]), e.channel, t('howTalk')) : ''}
+      <label class="field">
+        <span class="label">${esc(t(talk ? 'labelTalk' : 'labelNote'))}</span>
+        <textarea name="text" class="text writing" rows="4" maxlength="1000" placeholder="${esc(t(talk ? 'phTalk' : 'phNote'))}">
+${esc(e.text)}</textarea>
+      </label>
+      <label class="field inline">
+        <span class="label">${esc(t('when'))}</span>
+        <input type="date" name="date" value="${esc(e.date)}" max="${today()}">
+      </label>
+      <p class="error" role="alert" hidden></p>
+      <button class="btn danger" type="button" data-action="del-entry" data-id="${esc(e.id)}">${esc(t('deleteThis'))}</button>
+    </form>` };
+}
+
 function askCard(state, id) {
   const person = state.people.find(p => p.id === id);
   const parent = '#/p/' + id;
@@ -456,7 +481,8 @@ function factCard(state, id, factId) {
       ${fact?.question ? `<p class="small">${esc(t('answerTo'))} <span class="text q-text">${esc(fact.question)}</span></p>` : ''}
       <label class="field">
         <span class="label">${esc(t('factLabel', { name: person.name.split(' ')[0] }))}</span>
-        <textarea name="text" class="text writing short" rows="2" maxlength="200" placeholder="${esc(t('factPlaceholder'))}">${fact ? esc(fact.text) : ''}</textarea>
+        <textarea name="text" class="text writing short" rows="2" maxlength="200" placeholder="${esc(t('factPlaceholder'))}">
+${fact ? esc(fact.text) : ''}</textarea>
       </label>
       ${fact ? `<p class="small">${esc(t('factLastKnown', { date: longDate(fact.confirmedOn) }))}</p>` : ''}
       <p class="error" role="alert" hidden></p>
@@ -571,7 +597,7 @@ function rescueView(err) {
 
 // ---------- router ----------
 
-// { person, card, factId } or null for an unknown address.
+// { person, card, itemId } or null for an unknown address.
 function parseRoute() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   if (!parts.length) return { person: null, card: null };
@@ -582,7 +608,7 @@ function parseRoute() {
   const person = parts[1];
   if (parts.length === 2) return { person, card: null };
   if (parts.length === 3 && ['talk', 'note', 'edit', 'ask', 'fact'].includes(parts[2])) return { person, card: parts[2] };
-  if (parts.length === 4 && parts[2] === 'fact') return { person, card: 'fact', factId: parts[3] };
+  if (parts.length === 4 && ['fact', 'entry'].includes(parts[2])) return { person, card: parts[2], itemId: parts[3] };
   return null;
 }
 
@@ -594,7 +620,8 @@ function cardFor(state, r) {
     case 'talk': case 'note': return writeCard(state, r.person, r.card);
     case 'edit': return personCard(state, r.person);
     case 'ask': return askCard(state, r.person);
-    case 'fact': return factCard(state, r.person, r.factId);
+    case 'fact': return factCard(state, r.person, r.itemId);
+    case 'entry': return entryCard(state, r.person, r.itemId);
     default: return null;
   }
 }
@@ -608,7 +635,7 @@ function render({ force = false } = {}) {
     if (ui.editEntries && ui.editEntries !== r.person) ui.editEntries = null;    // Edit ends with the page
     let card = r.card ? cardFor(state, r) : null;
     // First time the app opens: the welcome sheet, over the orbit.
-    if (!card && !store.meta().introSeen) card = { ...introCard(location.hash || '#/'), key: 'intro' };
+    if (!card && !ui.introSeen && !store.meta().introSeen) card = { ...introCard(location.hash || '#/'), key: 'intro' };
     if (r.card && !card) { setHash(r.person ? '#/p/' + r.person : '#/'); return; }
     if (r.person) ui.lastPerson = r.person;      // the drawer stays with them
     const rows = core.board(state, today());
@@ -624,6 +651,7 @@ function render({ force = false } = {}) {
     sky.attachHero(app.querySelector('.full .hero-planet'));
     watchTitle();
     sheet.setModal(card ? { key: location.hash, ...card } : null, { force });
+    if (card) bringBack(document.querySelector('.modal-host .modal:last-child form'));
     // Today's person's page waits, ready, under the drawer.
     if (!r.person && peek.id) prefillSoon(peek.id);
   } catch (err) {
@@ -663,7 +691,7 @@ function prefillSoon(id) {
 // A finger on a planet: build that person's page while the tap finishes.
 document.addEventListener('pointerdown', e => {
   const a = e.target.closest?.('.planets .planet');
-  const id = a?.getAttribute('href')?.slice(3);
+  const id = a?.getAttribute('href')?.slice(4);          // '#/p/<id>'
   if (id) { clearTimeout(prefillTimer); sheet.prefill(id); }
 }, { passive: true });
 
@@ -681,6 +709,50 @@ document.addEventListener('click', e => {
   go(a.getAttribute('href'));
 });
 
+// ---------- drafts ----------
+
+// A form closed before saving (pulled down, ✕, the app shut by the phone)
+// keeps what was written, and shows it again the next time it is opened.
+const fieldsOf = form => [...form.elements].filter(el => el.name)
+  .map(el => (el.type === 'checkbox' || el.type === 'radio' ? [el.name, el.value, el.checked] : [el.name, el.value]));
+const before = new WeakMap();        // form → its fields as they were when it opened
+
+function bringBack(form) {
+  if (!form || before.has(form)) return;       // still the form you are writing in
+  before.set(form, JSON.stringify(fieldsOf(form)));
+  const saved = store.draft(location.hash);
+  if (!saved) return;
+  const rows = form.querySelector('.ask-rows');
+  for (let n = saved.filter(f => f[0] === 'newAsk').length; rows && rows.children.length < n;) addAskRow(rows);
+  // By name, in order: a question answered meanwhile is simply left out.
+  const left = [...form.elements].filter(el => el.name);
+  for (const [name, value, checked] of saved) {
+    const i = left.findIndex(el => el.name === name && (checked === undefined || el.value === value));
+    if (i < 0) continue;
+    const [el] = left.splice(i, 1);
+    if (checked === undefined) el.value = value; else el.checked = checked;
+  }
+  if (JSON.stringify(fieldsOf(form)) === before.get(form)) return;
+  form.insertAdjacentHTML('afterbegin', `<p class="draft-line" role="status"><span>${esc(t('draftBack'))}</span>
+    <button type="button" data-action="clear-draft">${esc(t('draftClear'))}</button></p>`);
+}
+function keepDraft(e) {
+  const form = e.target.closest?.('.modal form');
+  if (!form || !before.has(form) || form.closest('.modal').dataset.gone) return;
+  const now = fieldsOf(form);
+  if (JSON.stringify(now) === before.get(form)) store.dropDraft(location.hash);
+  else store.saveDraft(location.hash, now);
+}
+app.addEventListener('input', keepDraft);
+app.addEventListener('change', keepDraft);
+
+function addAskRow(rows) {
+  const row = rows.lastElementChild.cloneNode(true);
+  row.querySelectorAll('input').forEach(i => { i.value = ''; i.removeAttribute('autofocus'); });
+  rows.appendChild(row);
+  return row;
+}
+
 function showError(form, msg) { const e = form.querySelector('.error'); e.textContent = msg; e.hidden = false; e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
 
 // If the stored notebook turns unreadable mid-action, show the rescue screen
@@ -689,6 +761,11 @@ function guarded(fn) {
   return async e => {
     try { await fn(e); } catch (err) {
       if (err instanceof store.StoreError) { sheet.destroy(); app.innerHTML = rescueView(err); return; }
+      // The phone refused to save: say so, and leave the form as it is.
+      if (err instanceof store.SaveError) {
+        if (e.type === 'submit') showError(e.target, t('errSave')); else alert(t('errSave'));
+        return;
+      }
       throw err;
     }
   };
@@ -713,8 +790,8 @@ app.addEventListener('submit', guarded(e => {
     const id = form.dataset.id, kind = form.dataset.kind;
     const date = f.get('date') && f.get('date') <= today() ? f.get('date') : today();
     // Where the dot was, so the orbit can draw the way back.
-    const before = store.load();
-    const rows = core.board(before, today());
+    const old = store.load();
+    const rows = core.board(old, today());
     const was = layout(rows.map(r => ({ id: r.person.id, ratio: r.status.ratio }))).find(p => p.id === id);
     const newAsks = collectNewAsks(f);
     let learned = 0;
@@ -732,10 +809,11 @@ app.addEventListener('submit', guarded(e => {
         return next;
       });
     } catch (err) {
-      if (err instanceof store.StoreError) throw err;
-      showError(form, err.message === 'A note needs text' ? t('errWrite') : t(err.message)); return;
+      if (err.message !== 'A note needs text') throw err;
+      showError(form, t('errWrite')); return;
     }
-    const name = before.people.find(p => p.id === id).name.split(' ')[0];
+    store.dropDraft(location.hash);
+    const name = old.people.find(p => p.id === id).name.split(' ')[0];
     if (kind === 'talk') {
       const after = core.statusOf(store.load(), store.load().people.find(p => p.id === id), today());
       ui.toast = after.level === 'warm' ? t('toastTalkClose', { name }) : t('toastTalk');
@@ -749,11 +827,27 @@ app.addEventListener('submit', guarded(e => {
     return;
   }
 
+  if (form.id === 'entry') {
+    const id = form.dataset.id;
+    const date = f.get('date') && f.get('date') <= today() ? f.get('date') : undefined;
+    try {
+      store.commit(s => core.updateEntry(s, form.dataset.entry, { text: f.get('text'), date, channel: f.get('channel') }));
+    } catch (err) {
+      if (err.message !== 'A note needs text') throw err;
+      showError(form, t('errWrite')); return;
+    }
+    store.dropDraft(location.hash);
+    ui.toast = t('toastTalk');
+    go('#/p/' + id);
+    return;
+  }
+
   if (form.id === 'ask') {
     const id = form.dataset.id;
     const asks = collectNewAsks(f);
     if (!asks.length) { showError(form, t('errAsk')); return; }
     store.commit(s => asks.reduce((next, a) => core.addAsk(next, { personId: id, ...a }), s));
+    store.dropDraft(location.hash);
     ui.toast = t('toastAsks', { n: asks.length });
     go('#/p/' + id);
     return;
@@ -764,6 +858,7 @@ app.addEventListener('submit', guarded(e => {
     const text = String(f.get('text') || '').trim();
     if (!text) { showError(form, t('errWrite')); return; }
     store.commit(s => factId ? core.updateFact(s, factId, { text }) : core.addFact(s, { personId: id, text }));
+    store.dropDraft(location.hash);
     ui.toast = t('toastFact');
     go('#/p/' + id);
     return;
@@ -781,6 +876,7 @@ app.addEventListener('submit', guarded(e => {
       planet: f.get('planet') || null, knownSince: f.get('knownSince') || null };
     if (id) {
       store.commit(s => core.updatePerson(s, id, data));
+      store.dropDraft(location.hash);
       go('#/p/' + id);
     } else {
       const newId = core.newId();
@@ -792,6 +888,7 @@ app.addEventListener('submit', guarded(e => {
         for (const a of asks) next = core.addAsk(next, { personId: newId, ...a });
         return next;
       });
+      store.dropDraft(location.hash);
       store.askPersistent();
       ui.toast = t('toastAdded', { name: name.split(' ')[0] });
       go('#/');
@@ -816,9 +913,11 @@ app.addEventListener('click', guarded(async e => {
   } else if (action === 'del-entry') {
     if (!confirm(t('confirmDelEntry'))) return;
     store.commit(s => core.removeEntry(s, id));
+    if (el.closest('.modal')) store.dropDraft(location.hash);
     render();
   } else if (action === 'intro-done') {
-    store.setMeta({ introSeen: true });
+    ui.introSeen = true;                         // (even if the phone can't save it)
+    try { store.setMeta({ introSeen: true }); } catch { /* full storage */ }
     if (location.hash === '#/welcome') go('#/backup'); else render();
   } else if (action === 'drop-ask') {
     store.commit(s => core.dropAsk(s, id));
@@ -831,24 +930,25 @@ app.addEventListener('click', guarded(async e => {
   } else if (action === 'del-fact') {
     if (!confirm(t('confirmDelFact'))) return;
     store.commit(s => core.removeFact(s, id));
+    store.dropDraft(location.hash);
     go('#/p/' + el.dataset.person);
   } else if (action === 'add-ask-row') {
-    const rows = el.closest('fieldset').querySelector('.ask-rows');
-    const row = rows.lastElementChild.cloneNode(true);
-    row.querySelectorAll('input').forEach(i => { i.value = ''; i.removeAttribute('autofocus'); });
-    rows.appendChild(row);
-    row.querySelector('input').focus();
+    addAskRow(el.closest('fieldset').querySelector('.ask-rows')).querySelector('input').focus();
+  } else if (action === 'clear-draft') {
+    store.dropDraft(location.hash);
+    render({ force: true });
   } else if (action === 'del-person') {
     const p = store.load().people.find(x => x.id === id);
     if (!p || !confirm(t('confirmDelPerson', { name: p.name }))) return;
     store.commit(s => core.removePerson(s, id));
+    store.dropDraft(`#/p/${id}/`, { prefix: true });
     go('#/');
   } else if (action === 'export' || action === 'export-raw') {
     try {
       if (action === 'export') {
         const { name, text } = store.backupFile(store.load());
         await shareFile(name, text);
-        store.markBackedUp();
+        try { store.markBackedUp(); } catch { /* full storage: the file itself is saved */ }
         render({ force: true });
       } else {
         const raw = store.rawData() || localStorage.getItem(store.RESCUE_KEY) || '';
@@ -878,7 +978,7 @@ app.addEventListener('change', guarded(async e => {
     ui.toast = t('toastRestored');
     go('#/');
   } catch (err) {
-    if (err instanceof store.StoreError) throw err;
+    if (err instanceof store.StoreError || err instanceof store.SaveError) throw err;
     alert(t(err.message));
   } finally { e.target.value = ''; }
 }));

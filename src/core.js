@@ -26,16 +26,29 @@ function clean(s, max = 500) {
   return String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
-function isoDay(d) {
-  const x = d instanceof Date ? d : new Date(d);
-  return x.toISOString().slice(0, 10);
+// Longer writing keeps its line breaks (at most one empty line in a row).
+function cleanLines(s, max) {
+  return String(s ?? '').replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n')
+    .replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
 }
+
+// The calendar day of a moment, on the phone's own clock: 00:30 in Poland is
+// already the new day, though in UTC it is still yesterday. A plain
+// 'YYYY-MM-DD' is a day already and stays as it is.
+export function isoDay(d) {
+  if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+  const x = new Date(d);
+  if (Number.isNaN(x.getTime())) return '1970-01-01';
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+}
+// For day arithmetic, which counts in UTC midnights.
+const utcDay = ms => new Date(ms).toISOString().slice(0, 10);
 
 // 'YYYY-MM-DD' that is a real date, or null.
 function validDay(s) {
   if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(String(s))) return null;
   const t = Date.parse(s + 'T00:00:00Z');
-  return Number.isFinite(t) && isoDay(t) === s ? s : null;
+  return Number.isFinite(t) && utcDay(t) === s ? s : null;
 }
 
 const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
@@ -95,7 +108,7 @@ const validPlanet = p => (PLANETS.includes(p) ? p : null);
 // A year you have known them since: 1900 … this year.
 function validYear(y, now = Date.now()) {
   const v = Number(y);
-  return Number.isInteger(v) && v >= 1900 && v <= new Date(now).getUTCFullYear() ? v : null;
+  return Number.isInteger(v) && v >= 1900 && v <= new Date(now).getFullYear() ? v : null;
 }
 
 function clampCadence(n) {
@@ -120,7 +133,7 @@ function validBirthday(b) {
 export function addEntry(state, input, now = Date.now()) {
   if (!state.people.some(p => p.id === input.personId)) throw new Error('Unknown person');
   const kind = input.kind === 'note' ? 'note' : 'talk';
-  const text = clean(input.text, 1000);
+  const text = cleanLines(input.text, 1000);
   if (kind === 'note' && !text) throw new Error('A note needs text');
   const entry = {
     id: input.id || newId(now),
@@ -129,11 +142,29 @@ export function addEntry(state, input, now = Date.now()) {
     channel: kind === 'talk' && CHANNELS.includes(input.channel) ? input.channel : null,
     date: isoDay(input.date || now),
     text,
-    createdAt: new Date(now).toISOString()
+    createdAt: new Date(now).toISOString(),
+    updatedAt: new Date(now).toISOString()
   };
   const snoozes = { ...state.snoozes };
   if (kind === 'talk') delete snoozes[input.personId];
   return { ...state, entries: [...state.entries, entry], snoozes };
+}
+
+// Correct a talk or note: its words, day, or how you talked. What isn't in
+// the patch stays; a talk stays a talk and a note a note.
+export function updateEntry(state, id, patch, now = Date.now()) {
+  return {
+    ...state,
+    entries: state.entries.map(e => {
+      if (e.id !== id) return e;
+      const next = { ...e, updatedAt: new Date(now).toISOString() };
+      if ('text' in patch) next.text = cleanLines(patch.text, 1000);
+      if (next.kind === 'note' && !next.text) throw new Error('A note needs text');
+      if (validDay(patch.date)) next.date = patch.date;
+      if (e.kind === 'talk' && CHANNELS.includes(patch.channel)) next.channel = patch.channel;
+      return next;
+    })
+  };
 }
 
 export function removeEntry(state, id) {
@@ -231,7 +262,7 @@ export function followUps(state, today = Date.now()) {
 // last day you knew it was true; the older it gets, the more the ink fades.
 export function addFact(state, input, now = Date.now()) {
   if (!state.people.some(p => p.id === input.personId)) throw new Error('Unknown person');
-  const text = clean(input.text, 200);
+  const text = cleanLines(input.text, 200);
   if (!text) throw new Error('A fact needs text');
   const at = new Date(now).toISOString();
   const fact = { id: input.id || newId(now), personId: input.personId, text,
@@ -247,7 +278,7 @@ export function updateFact(state, id, { text, confirmedOn } = {}, now = Date.now
     facts: state.facts.map(f => {
       if (f.id !== id) return f;
       const next = { ...f, updatedAt: new Date(now).toISOString() };
-      const t = clean(text, 200);
+      const t = cleanLines(text, 200);
       if (t) next.text = t;
       next.confirmedOn = validDay(confirmedOn) || (t ? isoDay(now) : f.confirmedOn);
       return next;
@@ -285,7 +316,7 @@ export function inkOf(fact, today = Date.now()) {
 export function statusOf(state, person, today = Date.now()) {
   const talks = state.entries.filter(e => e.personId === person.id && e.kind === 'talk');
   const last = talks.reduce((m, e) => (e.date > m ? e.date : m), '');
-  const start = last || person.createdAt.slice(0, 10);
+  const start = last || isoDay(person.createdAt);
   const days = Math.max(0, Math.floor((Date.parse(isoDay(today)) - Date.parse(start)) / DAY));
   const ratio = days / person.cadenceDays;
   const level = ratio < 0.5 ? 'warm' : ratio < 1 ? 'ok' : ratio < 1.5 ? 'due' : 'drifting';
@@ -324,7 +355,7 @@ export function upcomingBirthdays(state, today = Date.now(), withinDays = 30) {
     let next = on(t.getUTCFullYear());
     if (next < t.getTime()) next = on(t.getUTCFullYear() + 1);
     const inDays = Math.round((next - t.getTime()) / DAY);
-    if (inDays <= withinDays) out.push({ person: p, inDays, date: isoDay(next) });
+    if (inDays <= withinDays) out.push({ person: p, inDays, date: utcDay(next) });
   }
   return out.sort((a, b) => a.inDays - b.inDays);
 }
@@ -334,13 +365,13 @@ export function upcomingBirthdays(state, today = Date.now(), withinDays = 30) {
 // Whole years you have known them: from "known since" if set, else from when
 // they were added to the app.
 export function yearsKnown(person, today = Date.now()) {
-  if (person.knownSince) return Math.max(0, new Date(today).getUTCFullYear() - person.knownSince);
-  return Math.max(0, Math.floor((Date.parse(isoDay(today)) - Date.parse(person.createdAt.slice(0, 10))) / (365.25 * DAY)));
+  if (person.knownSince) return Math.max(0, Number(isoDay(today).slice(0, 4)) - person.knownSince);
+  return Math.max(0, Math.floor((Date.parse(isoDay(today)) - Date.parse(isoDay(person.createdAt))) / (365.25 * DAY)));
 }
 
 // Talks in the last 90 days.
 export function recentTalks(state, personId, today = Date.now(), days = 90) {
-  const from = isoDay(Date.parse(isoDay(today)) - days * DAY);
+  const from = utcDay(Date.parse(isoDay(today)) - days * DAY);
   return state.entries.filter(e => e.personId === personId && e.kind === 'talk' && e.date > from).length;
 }
 
@@ -377,7 +408,8 @@ export function parseBackup(text) {
     && validDay(e.date)).map(e => ({
     id: e.id, personId: e.personId, kind: e.kind === 'note' ? 'note' : 'talk',
     channel: CHANNELS.includes(e.channel) ? e.channel : null, date: e.date,
-    text: clean(e.text, 1000), createdAt: isoTime(e.createdAt, e.date)
+    text: cleanLines(e.text, 1000), createdAt: isoTime(e.createdAt, e.date),
+    updatedAt: isoTime(e.updatedAt, isoTime(e.createdAt, e.date))
   }));
   const snoozes = {};
   for (const [k, v] of Object.entries(data.snoozes || {})) if (ids.has(k) && validDay(v)) snoozes[k] = v;
@@ -405,26 +437,24 @@ export function parseBackup(text) {
   const facts = (Array.isArray(data.facts) ? data.facts : [])
     .filter(f => f && typeof f.id === 'string' && ids.has(f.personId) && clean(f.text)).map(f => {
       const createdAt = isoTime(f.createdAt, new Date(0).toISOString());
-      return { id: f.id, personId: f.personId, text: clean(f.text, 200), question: clean(f.question, 120) || null,
+      return { id: f.id, personId: f.personId, text: cleanLines(f.text, 200), question: clean(f.question, 120) || null,
         askId: typeof f.askId === 'string' ? f.askId : null,
-        confirmedOn: validDay(f.confirmedOn) || createdAt.slice(0, 10), createdAt, updatedAt: isoTime(f.updatedAt, createdAt) };
+        confirmedOn: validDay(f.confirmedOn) || isoDay(createdAt), createdAt, updatedAt: isoTime(f.updatedAt, createdAt) };
     });
 
   return { schema: SCHEMA, people, entries, snoozes, asks, facts };
 }
 
 // Merge a backup into what is on this phone: same id → the newer one wins
-// (people, asks, facts), entries are a union by id. Nothing on the phone is
-// deleted.
+// (an entry saved before entries had an edit time counts from when it was
+// written). Nothing on the phone is deleted.
 export function mergeBackup(state, incoming) {
   const newer = (mine, theirs) => {
     const m = new Map(mine.map(x => [x.id, x]));
     for (const x of theirs) { const cur = m.get(x.id); if (!cur || x.updatedAt > cur.updatedAt) m.set(x.id, x); }
     return [...m.values()];
   };
-  const entries = new Map(state.entries.map(e => [e.id, e]));
-  for (const e of incoming.entries) if (!entries.has(e.id)) entries.set(e.id, e);
-  return { schema: SCHEMA, people: newer(state.people, incoming.people), entries: [...entries.values()],
+  return { schema: SCHEMA, people: newer(state.people, incoming.people), entries: newer(state.entries, incoming.entries),
     snoozes: { ...incoming.snoozes, ...state.snoozes },
     asks: newer(state.asks || [], incoming.asks || []), facts: newer(state.facts || [], incoming.facts || []) };
 }

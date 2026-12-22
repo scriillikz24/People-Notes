@@ -94,6 +94,10 @@ a question or a fact, and Edit shows the delete buttons. Birthday and years
 known are at the very end. At the bottom: "We talked", and a small button for
 just a note. Scrolled past the name, it shows small between the top buttons.
 
+Tap a talk, a note or a fact to correct it. A form you close before saving
+keeps what you wrote for 30 days: open it again and the text is back, with
+"Start over" beside it. Drafts stay on the phone and are not part of a backup.
+
 ## Welcome
 
 The first time the app opens, a welcome sheet introduces it the way Apple's

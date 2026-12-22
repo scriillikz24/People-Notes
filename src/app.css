@@ -205,7 +205,7 @@ a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none
 /* ---------- the card resting low (drawer) ---------- */
 .drawer-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .peek .name { font-size: 34px; font-weight: 700; line-height: 1; }
-.peek .line { font-size: 17px; line-height: 24px; margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.peek .line { font-size: 17px; line-height: 24px; margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
 .peek .big { font-size: 22px; line-height: 28px; font-weight: 600; margin: 4px 0 0; }
 
 /* ---------- the card open (a person's page) ---------- */
@@ -396,6 +396,9 @@ button.cell:active, label.cell:active { background: var(--press); }
 .ask-item .answer { display: none; grid-column: 2; font-size: 17px; width: 100%; }
 .ask-item input[type=checkbox]:checked ~ .answer { display: block; }
 .ask-item input[type=checkbox]:checked + label .text { text-decoration: line-through; text-decoration-color: var(--strike); }
+/* A form brought back with what was written in it. */
+.draft-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; font-size: 15px; color: var(--label-2); }
+.draft-line button { flex: none; min-height: 44px; padding: 0; border: 0; background: none; font-size: 15px; font-weight: 600; color: var(--tint); }
 .check-line { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15px; color: var(--ink-2); }
 .writing.short { min-height: 72px; }
 .q-text { font-size: 15px; color: var(--ink); }
@@ -536,7 +539,7 @@ button.cell:active, label.cell:active { background: var(--press); }
 .ask.later .text { opacity: .7; }
 .known-q, .known-age, .entry-when { font-size: 13px; color: var(--label-2); }
 .known-text { min-height: 34px; justify-content: center; }
-.known-text:active { opacity: .6; }
+.known-text:active, .entry-link:active { opacity: .6; }
 .pg-row .still { flex-basis: 100%; padding: 4px 0 2px; }
 .entries .pg-row { padding: 9px 0; }
 .entry-when { line-height: 20px; }
