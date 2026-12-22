@@ -33,7 +33,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: #000; -webkit-text-size-adjust: 100%; overscroll-behavior-y: none; }
 body { font-family: var(--ui); color: var(--star); -webkit-font-smoothing: antialiased; }
-#app { max-width: 480px; margin: 0 auto; min-height: 100dvh; }
+#app { max-width: 480px; margin: 0 auto; min-height: var(--app-h, 100dvh); }
 a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -53,7 +53,7 @@ a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none
 .sky { background: var(--sky); color: var(--star); }
 
 /* ---------- the stage: orbit behind, one card in front ---------- */
-.stage { position: fixed; inset: 0; background: #000; overflow: hidden; transform-origin: 50% 0;
+.stage { position: fixed; inset: 0; height: var(--app-h, 100%); background: #000; overflow: hidden; transform-origin: 50% 0;
   /* The corners round at once when a card covers the app (unseen: the
      screen's own corners are rounder) and square again only after it has
      grown back; an animated radius would redraw the whole app every frame. */
@@ -73,11 +73,11 @@ a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none
 .scrim { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 2; }
 /* The frame gives the floating sheet its inset and round bottom corners (see
    sheet.js); everything here moves by transform and opacity only. */
-.sheet-frame { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; border-radius: 34px;
+.sheet-frame { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; border-radius: 34px;
   transform-origin: 50% 0; will-change: transform; }
 .sheet-inner { position: absolute; inset: 0; transform-origin: 50% 0; will-change: transform; }
 .card { position: absolute; left: 0; right: 0; margin: 0 auto; max-width: 480px; pointer-events: auto;
-  top: calc(var(--safe-top) + 10px); height: calc(100dvh - var(--safe-top) - 10px);
+  top: calc(var(--safe-top) + 10px); height: calc(var(--app-h, 100dvh) - var(--safe-top) - 10px);
   /* All four corners alike (the frame's rounder ones hide the bottom two):
      Safari clips equal corners on the GPU, unequal ones through a mask. */
   overflow: hidden; border-radius: 26px; will-change: transform;
@@ -297,7 +297,7 @@ a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none
 .modal-host { position: relative; z-index: 20; }
 /* The status bar area stays dark, like the space above an iOS card. */
 .modal-host:not(:empty)::before { content: ''; position: fixed; z-index: 30; top: 0; left: 0; right: 0; height: var(--safe-top); background: #000; }
-.modal { position: relative; margin-top: calc(var(--safe-top) + 10px); min-height: calc(100dvh - var(--safe-top) - 10px);
+.modal { position: relative; margin-top: calc(var(--safe-top) + 10px); min-height: calc(var(--app-h, 100dvh) - var(--safe-top) - 10px);
   border-radius: 16px 16px 0 0; box-shadow: 0 -10px 30px rgba(0,0,0,.35);
   padding: 0 20px calc(40px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 14px; }
 .modal-bar { position: sticky; top: var(--safe-top); z-index: 4; margin: 0 -20px; padding: 6px 6px 0; border-radius: 16px 16px 0 0;
@@ -438,7 +438,8 @@ button.cell:active, label.cell:active { background: var(--press); }
 }
 .peek { background-image: var(--paper-img); background-size: auto, auto, 160px 160px; }
 /* Text scrolling up fades under the grabber instead of being cut. */
-.full::before { content: ''; position: sticky; top: 0; z-index: 4; display: block; flex: none; height: 18px; margin: -26px -20px -4px; pointer-events: none;
+/* (Sticky is measured inside the page's 26px padding.) */
+.full::before { content: ''; position: sticky; top: -26px; z-index: 4; display: block; flex: none; height: 18px; margin: -26px -20px -4px; pointer-events: none;
   background: linear-gradient(to bottom, var(--paper) 30%, var(--paper-0)); }
 
 /* ---------- the night notebook ---------- */
@@ -650,8 +651,8 @@ button.cell:active, label.cell:active { background: var(--press); }
 /* The top stays: buttons pinned while the page scrolls under them. */
 .full > .page-top { position: sticky; top: -12px; /* (sticky is measured inside the padding) */ height: 0; margin: -12px -6px 0; left: auto; right: auto; align-items: flex-start; flex: none; }
 .full > .page-top .top-title { top: 8px; left: 50px; right: 50px; }
-.full > .page-top::before { left: -20px; right: -20px; top: -24px; height: 100px;
-  background: linear-gradient(to bottom, var(--paper) 0, var(--paper-a) 45%, var(--paper-0));
+.full > .page-top::before { left: -14px; right: -14px; top: -24px; height: 100px;
+  background: linear-gradient(to bottom, var(--paper) 52%, var(--paper-0));
   -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent); mask-image: linear-gradient(to bottom, #000 62%, transparent); }
 
 /* The page's own glass: its buttons sit on the band of glass (or on plain
@@ -659,3 +660,13 @@ button.cell:active, label.cell:active { background: var(--press); }
    their own would show nothing. Only the band blurs. */
 .full .glass-btn, .full .glass-bar { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .full .actions::before { background: linear-gradient(to bottom, var(--paper-0), var(--paper) 42px); }
+
+/* A page scrolls up and down only, never sideways. */
+.full { overflow-x: hidden; touch-action: pan-y; }
+/* The big name leaves as the small one comes: never both at once. */
+.full .page-head .name { transition: opacity .15s; }
+.card.titled .full .page-head .name { opacity: 0; }
+/* A name on the orbit moves to the other side of its planet when crowded. */
+.dot-name { transition: transform .45s var(--ease); }
+.zooming .dot-name { transition: none; }
+@media (prefers-reduced-motion: reduce) { .dot-name, .full .page-head .name { transition: none; } }

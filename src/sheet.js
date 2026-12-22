@@ -112,9 +112,22 @@ function ensureStage(app) {
 
 export function destroy() { S.stop?.(); S.stop = null; hooks.onProgress(0, null, 0, 0); S.mounted = false; }
 
+// On the Home Screen, iOS sometimes starts the app with a page shorter than
+// the screen by the status bar's height, leaving a black strip at the bottom.
+// Then the app takes its height from the screen itself.
+function fitScreen() {
+  const alone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const gap = screen.height - window.innerHeight;
+  const short = alone && screen.width === window.innerWidth && gap > 0 && gap <= 70;
+  const root = document.documentElement.style;
+  if (short) root.setProperty('--app-h', `${screen.height}px`); else root.removeProperty('--app-h');
+}
+const stageH = () => S.stage.offsetHeight || window.innerHeight;
+
 function measure() {
+  fitScreen();
   S.yFull = parseFloat(getComputedStyle(S.card).top) || 0;
-  const H = window.innerHeight;
+  const H = stageH();
   S.peekH = S.peek.offsetHeight;
   S.minH = 30 + (S.stage.querySelector('.safe-probe')?.offsetHeight || 0);   // grabber + home bar
   S.yPeek = Math.max(S.yFull + 120, H - S.peekH);
@@ -169,7 +182,7 @@ function pose(y) {
     [S.base, { transform: `translate3d(0px, ${r.dy.toFixed(2)}px, 0px) scale(${r.scale.toFixed(4)})` }],
     [S.scrim, { opacity: (p * 0.45).toFixed(3) }],
     // One after the other, so the two never show at once.
-    [S.peek, { opacity: Math.min(clamp(1 - p / 0.2), clamp(1 - tuck * 1.6)).toFixed(3) }],
+    [S.peek, { opacity: S.noPeek ? '0.000' : Math.min(clamp(1 - p / 0.2), clamp(1 - tuck * 1.6)).toFixed(3) }],
     // Never quite 0: a layer that is fully transparent may not be drawn ahead.
     [S.full, { opacity: Math.max(0.002, clamp((p - 0.2) / 0.38)).toFixed(3) }]
   ];
@@ -205,14 +218,17 @@ function moveTo(mode, v0 = 0) {
   if (mode !== 'full' && mode !== S.low) { S.low = mode; hooks.onLow(mode); }
   if (mode === 'full') { S.full.inert = false; S.peek.inert = true; }
   const to = target(mode);
+  // Between a page and the tucked-away drawer, the drawer's own text (often
+  // about somebody else) must not flash by on the way.
+  S.noPeek = (mode === 'full' || S.y < S.yPeek - 1) && S.low === 'min' && mode !== 'peek' && +S.peek.style.opacity < 0.05;
   moving(true);
   rest(false);
   const flies = mode === 'full' || openness(S.y) > 0;         // (tucking away moves no planet)
   if (flies) hooks.onTakeOff(openness(S.y), S.fullId, S.y - S.yFull, shiftOf(S.y));
   let over = false;
-  const stop = glide(S.y, to, v0, pose, () => { over = true; S.stop = null; apply(to); moving(false); settleFlags(); });
+  const stop = glide(S.y, to, v0, pose, () => { over = true; S.stop = null; S.noPeek = false; apply(to); moving(false); settleFlags(); });
   // Caught mid-flight: everything stays exactly where it was.
-  if (!over) S.stop = () => { S.stop = null; apply(stop()); };
+  if (!over) S.stop = () => { S.stop = null; const y = stop(); S.noPeek = false; apply(y); };
 }
 
 // With a page open and still, the orbit behind it stands still too.
@@ -277,7 +293,7 @@ export function setModal(modal, { force = false } = {}) {
     S.stage.inert = true;
     window.scrollTo(0, 0);
     if (!cur && !reduced()) {
-      const H = window.innerHeight;
+      const H = stageH();
       slide(el, H, 0, 0);
     }
     el.querySelector('[autofocus]')?.focus({ preventScroll: true });
@@ -289,7 +305,7 @@ export function setModal(modal, { force = false } = {}) {
     if (reduced()) { cur.remove(); return; }
     cur._stop?.();
     const from = currentY(cur);
-    slide(cur, from, window.innerHeight + 40, 0, () => cur.remove());
+    slide(cur, from, stageH() + 40, 0, () => cur.remove());
   }
 }
 
@@ -401,7 +417,7 @@ export function initSheet(h) {
       if (proj > 160 || v > 1100) {
         const el = s.el;
         el.dataset.gone = '1';
-        slide(el, s.cur || 0, window.innerHeight + 40, v, () => el.remove());
+        slide(el, s.cur || 0, stageH() + 40, v, () => el.remove());
         hooks.navigate(el.dataset.parent);
       } else slide(s.el, s.cur || 0, 0, v);
       return;

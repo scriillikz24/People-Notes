@@ -97,7 +97,7 @@ function sizePart(el, E, u, st) {
 function size(it) {
   const u = camera.unitPx();
   sizePart(it.pl, it.B, u, it.st || (it.st = {}));
-  const top = (it.size * u + it.gap).toFixed(1);
+  const top = (it.above ? -it.size * u - it.gap - NAME_H : it.size * u + it.gap).toFixed(1);
   if (it.label && top !== it.top) { it.top = top; it.label.style.transform = `translate(-50%, ${top}px)`; }
   if (it.moons.length && (it.moonU !== u || it.moons[0].drawn !== u)) { sizeMoons(it, u); placeMoons(it.moons, it.size, moonClock); }
   if (it.spark) {
@@ -115,7 +115,40 @@ function placeSun() {
   for (const p of sunParts) sizePart(p.el, p.E, u, p);
 }
 
-function follow() { placeSun(); for (const it of items) { size(it); place(it); } }
+function follow() {
+  wrap?.classList.toggle('zooming', camera.busy());
+  placeSun();
+  for (const it of items) { size(it); place(it); }
+}
+
+// Names sit under their planets. As planets go round, one can come to lie on
+// the sun or on another planet; then it moves above its planet, if there is
+// more room there. (Looked at a few times a second.)
+const NAME_H = 18;
+function freeNames() {
+  const u = camera.unitPx();
+  const at = items.map(it => { const a = phase.get(it.id); return { x: it.r * Math.cos(a) * u, y: it.r * Math.sin(a) * u, r: it.size * u }; });
+  const sun = { x: 0, y: 0, r: 22 * u };
+  items.forEach((it, i) => {
+    if (!it.label) return;
+    it.nameW ||= it.label.offsetWidth / 2;
+    const p = at[i], d = p.r + it.gap;
+    // How deep the name would cover the discs around it (0: free).
+    const cover = y0 => {
+      let sum = 0;
+      for (const o of [sun, ...at]) {
+        if (o === p) continue;
+        const dx = Math.max(0, Math.abs(o.x - p.x) - it.nameW), dy = Math.max(0, y0 - o.y, o.y - y0 - NAME_H);
+        sum += Math.max(0, o.r - Math.hypot(dx, dy));
+      }
+      return sum;
+    };
+    const below = cover(p.y + d), above = cover(p.y - d - NAME_H);
+    // Stay put unless the other side is clearly better; prefer below.
+    const flip = it.above ? below < 0.5 || below < above - 3 : below > 1.5 && above < below - 3;
+    if (flip) { it.above = !it.above; size(it); }
+  });
+}
 
 // Planets whose bodies could touch when passing share one speed.
 function groupSpeeds() {
@@ -204,6 +237,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if ((checkIn -= dt) <= 0) {
     checkIn = 0.4;
+    if (visible && !paused) freeNames();
     const covered = document.hidden || !!document.querySelector('.stage.covered');
     const open = !!document.querySelector('.card.open');
     visible = !covered && !open;
@@ -251,7 +285,7 @@ export function attach(el, { moved } = {}) {
       if (!phase.has(id)) phase.set(id, +a.dataset.a);
       const pl = a.querySelector('.pl');
       return { id, el: a, link: a, pl, label: a.querySelector('.dot-name'), shade: pl.querySelector('.shade'), moons: moonsOf(a), spark: sparkOf(a),
-        target, size: +a.dataset.size, B: +a.dataset.b, gap: +a.dataset.gap, r: old ? old.r : target, w: 0, nudge: 0, boost: old ? old.boost : 0, held: false };
+        target, size: +a.dataset.size, B: +a.dataset.b, gap: +a.dataset.gap, r: old ? old.r : target, w: 0, nudge: 0, boost: old ? old.boost : 0, held: false, above: !!old?.above };
     });
     groupSpeeds();
     sunEl = wrap.querySelector('.sun');
@@ -266,6 +300,7 @@ export function attach(el, { moved } = {}) {
   listen();
   camera.attach(el);
   follow();
+  freeNames();
   for (const it of items) if (it.moons.length) placeMoons(it.moons, it.size, moonClock);
   if (reduced()) {
     for (const it of items) { it.r = it.target; place(it); }

@@ -12,7 +12,7 @@ import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '3.1.0';
+const APP_VERSION = '3.1.1';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null, editEntries: null };
 
@@ -675,6 +675,7 @@ function render({ force = false } = {}) {
 
 // Scrolled past the big name, the page shows it small between the glass
 // buttons, over a band of glass (like a large title collapsing in iOS).
+// (It switches when the big name is just under where the small one appears.)
 let titleObs = null, titleEl = null;
 function watchTitle() {
   const h = app.querySelector('.full .page-head .name');
@@ -684,7 +685,7 @@ function watchTitle() {
   card?.classList.remove('titled');
   if (!h || !card || !('IntersectionObserver' in window)) return;
   titleObs = new IntersectionObserver(([e]) => card.classList.toggle('titled', !e.isIntersecting),
-    { root: app.querySelector('.full'), rootMargin: '-64px 0px 0px 0px', threshold: 0 });
+    { root: app.querySelector('.full'), rootMargin: '-92px 0px 0px 0px', threshold: 0 });
   titleObs.observe(h);
 }
 
