@@ -113,7 +113,8 @@ and a drawer that floats like an iOS 26 sheet and grows to full width as it
 opens.
 
 The sky behind the orbit follows the time of day: dawn 5–8, a brighter
-blue with a stronger sun by day, dusk 17–21, deep night otherwise. The
+blue with a stronger sun by day, dusk 17–21, deep night otherwise. With the
+iPhone in dark mode it is black, with only a faint glow low down. The
 notebook is ruled paper with a red margin line, a faint grain and washi
 tape on the sticky notes; at night it turns to dark paper with light ink,
 following the iPhone's dark mode (or choose Light/Dark under Settings →

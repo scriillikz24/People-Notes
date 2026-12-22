@@ -189,7 +189,7 @@ a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none
 .planet .hit { pointer-events: all; }
 .dot-name { position: absolute; left: 0; top: 0; transform: translateX(-50%); white-space: nowrap; line-height: 1;
   font-family: var(--hand); font-size: 18px; font-weight: 500; color: var(--star-2);
-  text-shadow: 0 0 1.5px rgba(11,16,32,.95), 0 0 3px rgba(11,16,32,.85), 0 1px 2px rgba(11,16,32,.7); }
+  text-shadow: 0 0 1.5px rgba(0,0,0,.95), 0 0 3px rgba(0,0,0,.85), 0 1px 2px rgba(0,0,0,.7); }
 .planet.far .dot-name { color: #F7C29B; }
 /* The orbit never scrolls: touches on it belong to the planets. (Set on the
    svg itself: browsers ignore touch-action on shapes inside it.) */
@@ -417,22 +417,25 @@ button.cell:active, label.cell:active { background: var(--press); }
   background: linear-gradient(to bottom, var(--paper) 30%, var(--paper-0)); }
 
 /* ---------- the night notebook ---------- */
+/* iPhone's own dark mode: neutral greys, panels a step lighter than the
+   black behind them (#1C1C1E, #2C2C2E), white-ish ink. */
 :root[data-theme=dark] {
   color-scheme: dark;
-  --paper: #181D2D; --paper-a: rgba(24,29,45,.8); --paper-0: rgba(24,29,45,0); --rule: #212739;
+  --paper: #1C1C1E; --paper-a: rgba(28,28,30,.8); --paper-0: rgba(28,28,30,0); --rule: #262628;
   --soft-fill: rgba(255,255,255,.09); --rule-ink: rgba(255,255,255,.07);
-  --ink: #ECE6D8; --ink-2: #C8C1B2; --label-2: rgba(236,230,216,.62); --label-3: rgba(236,230,216,.38);
-  --fill: rgba(236,230,216,.1); --fill-2: rgba(236,230,216,.06); --sep: rgba(236,230,216,.14);
+  --ink: #F2F0EB; --ink-2: #CFCCC6; --label-2: rgba(235,235,245,.62); --label-3: rgba(235,235,245,.42);
+  --fill: rgba(120,120,128,.3); --fill-2: rgba(120,120,128,.18); --sep: rgba(84,84,88,.65);
   --tint: #F4A76B; --brown: #E8A877; --danger: #FF6B5E;
-  --card: #20263A; --group: #20263A; --seg-bg: rgba(236,230,216,.1); --seg-on: #3A4259;
-  --on-ink: #181D2D; --grab: rgba(236,230,216,.26); --press: rgba(236,230,216,.07); --toast-l: rgba(44,50,72,.92);
-  --shadow: rgba(0,0,0,.35); --strike: rgba(236,230,216,.5); --hot: #FFB067;
-  --track-p: rgba(236,230,216,.15); --tick-p: rgba(236,230,216,.22);
-  --sticky: #4D4120; --sticky-ink: #F2D58C;
+  --card: #2C2C2E; --group: #2C2C2E; --seg-bg: rgba(120,120,128,.26); --seg-on: #5A5A5F;
+  --on-ink: #1C1C1E; --grab: rgba(235,235,245,.28); --press: rgba(255,255,255,.07); --toast-l: rgba(58,58,60,.92);
+  --shadow: rgba(0,0,0,.35); --strike: rgba(235,235,245,.5); --hot: #FFB067;
+  --track-p: rgba(235,235,245,.15); --tick-p: rgba(235,235,245,.22);
+  --sticky: #443A1E; --sticky-ink: #F2D58C;
   --sticky-line: rgba(242,213,140,.25); --sticky-line-2: rgba(242,213,140,.4); --sticky-fill: rgba(242,213,140,.12); --sticky-x: rgba(242,213,140,.55);
-  --margin: rgba(255,112,100,.18); --tape: rgba(96,160,150,.4); --tape-2: rgba(120,182,172,.4);
+  --margin: rgba(255,112,100,.16); --tape: rgba(96,160,150,.4); --tape-2: rgba(120,182,172,.4);
   --sticky-shadow: 0 1px 1.5px rgba(0,0,0,.3), 0 14px 26px -10px rgba(0,0,0,.6);
 }
+:root[data-theme=dark] .seg input:checked + span { background: linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,0) 60%), var(--seg-on); }
 :root[data-theme=dark] .known-q, :root[data-theme=dark] .add-link.dark { color: var(--tint); }
 
 /* ---------- washi tape on the sticky notes ---------- */
@@ -451,6 +454,13 @@ button.cell:active, label.cell:active { background: var(--press); }
 :root[data-sky=dawn]  { --sky-a: #0B1130; --sky-b: #1A1C44; --sky-c: #5B3652; }
 :root[data-sky=day]   { --sky-a: #0E1A40; --sky-b: #152759; --sky-c: #223B74; }
 :root[data-sky=dusk]  { --sky-a: #0A0E26; --sky-b: #1D1940; --sky-c: #52294A; }
+/* With the iPhone in dark mode the sky is black, like its own apps; the time
+   of day is only a faint glow low down. */
+:root[data-dark] { --sky: #000; --sky-2: #1C1C1E; --ring: #2B2D36; --drift: #55402F; --sky-a: #000; --sky-b: #000; --sky-c: #06070C; }
+:root[data-dark][data-sky=dawn] { --sky-c: #170D14; }
+:root[data-dark][data-sky=day]  { --sky-c: #080D1A; }
+:root[data-dark][data-sky=dusk] { --sky-c: #140B13; }
+:root[data-dark][data-sky] .stars { opacity: .8; }
 .sun .halo { transform-box: fill-box; transform-origin: center; transition: transform 2s, opacity 2s; }
 :root[data-sky=day] .sun .halo { transform: scale(1.35); }
 :root[data-sky=night] .sun .halo { opacity: .7; }
@@ -465,7 +475,7 @@ button.cell:active, label.cell:active { background: var(--press); }
   --glass-shadow: 0 8px 22px rgba(43,42,58,.14), 0 1px 3px rgba(43,42,58,.08);
 }
 :root[data-theme=dark] {
-  --glass-bg: rgba(255,255,255,.08); --glass-hi: rgba(255,255,255,.28); --glass-line: rgba(255,255,255,.12); --glass-solid: rgba(44,47,62,.92);
+  --glass-bg: rgba(255,255,255,.08); --glass-hi: rgba(255,255,255,.28); --glass-line: rgba(255,255,255,.12); --glass-solid: rgba(44,44,46,.92);
   --glass-shadow: 0 10px 24px rgba(0,0,0,.45), 0 1px 3px rgba(0,0,0,.3);
 }
 /* Frosted, with light catching the top edge: on paper… */
@@ -487,7 +497,7 @@ button.cell:active, label.cell:active { background: var(--press); }
 .glass-btn.small { width: 36px; height: 36px; border-radius: 18px; }
 .glass-btn.small svg { width: 16px; height: 16px; }
 .glass-btn.tinted { color: #fff; background: linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,0) 55%), var(--tint); }
-:root[data-theme=dark] .glass-btn.tinted { color: #1B1F2E; }
+:root[data-theme=dark] .glass-btn.tinted { color: #1C1C1E; }
 .navbar .glass-btn:first-child { justify-self: start; }
 .navbar .glass-btn:last-child { justify-self: end; }
 .modal-bar { padding: 6px 12px 6px; }
@@ -513,7 +523,7 @@ button.cell:active, label.cell:active { background: var(--press); }
 .intro-go { width: 100%; min-height: 54px; color: #fff; font-size: 18px;
   background: linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0) 55%), var(--tint);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 8px 22px -6px var(--tint); }
-:root[data-theme=dark] .intro-go { color: #1B1F2E; }
+:root[data-theme=dark] .intro-go { color: #1C1C1E; }
 @media (prefers-reduced-motion: reduce) { .intro-list li { animation: none; } }
 
 /* The orbit's glass edge goes while the orbit recedes. */

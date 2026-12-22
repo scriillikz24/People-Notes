@@ -12,7 +12,7 @@ import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '3.4.0';
+const APP_VERSION = '3.4.1';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null, editEntries: null, lastPerson: null, introSeen: false };
 
@@ -40,6 +40,8 @@ function applyTheme() {
   const pref = store.meta().theme;
   const dark = pref === 'dark' || (pref !== 'light' && darkMode.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  // The sky goes black with the phone too, even over light paper.
+  document.documentElement.toggleAttribute('data-dark', dark || darkMode.matches);
 }
 // The sky behind the orbit follows the time of day.
 const applySky = () => { document.documentElement.dataset.sky = skyPhase(new Date().getHours()); };
