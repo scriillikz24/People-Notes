@@ -1,5 +1,5 @@
 // Offline cache. Bump VERSION on every release so phones pick up new files.
-const VERSION = 'people-notes-3.3.1';
+const VERSION = 'people-notes-3.3.2';
 const FONTS = ['caveat-latin-500-normal', 'caveat-latin-ext-500-normal', 'caveat-latin-700-normal', 'caveat-latin-ext-700-normal',
   'caveat-cyrillic-500-normal', 'caveat-cyrillic-700-normal',
 ].map(f => `./fonts/${f}.woff2`);

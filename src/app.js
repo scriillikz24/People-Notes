@@ -12,9 +12,9 @@ import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '3.3.1';
+const APP_VERSION = '3.3.2';
 const app = document.getElementById('app');
-const ui = { toast: null, move: null, editEntries: null };
+const ui = { toast: null, move: null, editEntries: null, lastPerson: null };
 
 // ---------- helpers ----------
 
@@ -225,14 +225,21 @@ function peekPane(state, rows) {
       <a class="btn ink" href="#/add">${esc(t('addPerson'))}</a>` };
   }
   const td = today();
+  // The person whose page was open last; otherwise whoever is due.
+  const seen = ui.lastPerson && rows.find(r => r.person.id === ui.lastPerson);
   let pick = core.pickToday(state, td);
   let note = '';
+  if (seen && pick?.person.id !== seen.person.id) {
+    const f = core.followUps(state, td).find(x => x.person.id === seen.person.id);
+    pick = { ...seen, followUp: f ? f.ask : null };
+  }
+  const nextUp = r => `<p class="small">${esc(t('nextUpIn', { n: Math.max(1, r.person.cadenceDays - r.status.daysSince) }))}</p>`;
+  if (seen && !pick.followUp && pick.status.ratio < 1 && !pick.status.neverLogged) note = nextUp(pick);
   if (!pick) {
     // Nobody is due: show whoever comes due soonest.
     const soon = [...rows].sort((a, b) => (a.person.cadenceDays - a.status.daysSince) - (b.person.cadenceDays - b.status.daysSince))[0];
     pick = soon;
-    const left = Math.max(1, soon.person.cadenceDays - soon.status.daysSince);
-    note = `<p class="small">${esc(t('nextUpIn', { n: left }))}</p>`;
+    note = nextUp(soon);
   }
   const { person, status, followUp } = pick;
   const last = lastWords(state, person.id);
@@ -603,6 +610,7 @@ function render({ force = false } = {}) {
     // First time the app opens: the welcome sheet, over the orbit.
     if (!card && !store.meta().introSeen) card = { ...introCard(location.hash || '#/'), key: 'intro' };
     if (r.card && !card) { setHash(r.person ? '#/p/' + r.person : '#/'); return; }
+    if (r.person) ui.lastPerson = r.person;      // the drawer stays with them
     const rows = core.board(state, today());
     const peek = peekPane(state, rows);
     // A page under a card stays open behind it.
@@ -797,6 +805,7 @@ app.addEventListener('click', guarded(async e => {
   const { action, id } = el.dataset;
   if (action === 'later') {
     const until = today(3);
+    ui.lastPerson = null;                        // on to the next one
     store.commit(s => core.snooze(s, id, until));
     const d = new Date(until + 'T12:00:00');
     ui.toast = t('snoozed', { day: onWeekday(d) });
@@ -883,12 +892,20 @@ sheet.initSheet({
   onProgress: (p, id, dy, shift) => { hero.progress(p, id, dy, shift); sky.pause(p > sheet.LIFT); },
   onTakeOff: (p, id, dy, shift) => { sky.pause(true); hero.takeOff(p, id, dy, shift); },
   flyer: hero.flyer,
+  // The drawer changed height under an open page: the orbit has new room.
+  onRoom: () => sky.attach(app.querySelector('.base .orbit')),
   // Tucked away or not: kept for the next time the app opens.
   onLow: mode => { try { store.setMeta({ sheetLow: mode }); } catch { /* full storage */ } }
 });
 // Another tab or the app coming back from the background: show fresh data.
 window.addEventListener('storage', e => { if (e.key === store.KEY) render(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { applySky(); render(); } });
+// After a while away, the drawer goes back to whoever is due.
+let leftAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { leftAt = Date.now(); return; }
+  if (Date.now() - leftAt > 30 * 60000) ui.lastPerson = null;
+  applySky(); render();
+});
 render();
 
 // Offline cache only for the real install (https, not shown inside another page).

@@ -77,6 +77,13 @@ blending layers, not the app's code. So:
 - No SVG element uses `opacity` (use `fill-opacity`, `visibility`), and clipped
   boxes have equal corners (Safari masks unequal ones the slow way).
 
+## The drawer
+
+When the app opens, the drawer at the bottom shows who to talk to next. Once
+you open somebody's page, it stays with them, so pulling it up brings the same
+page back. "Later", half an hour away or a fresh start return it to whoever is
+due.
+
 ## A person's page
 
 Your words on plain paper; only the name is handwritten. Under the name, one line says when you last

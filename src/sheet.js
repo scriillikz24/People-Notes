@@ -26,7 +26,7 @@ const S = {
   peekId: null, fullId: null, fullHtml: '', baseHtml: '', peekHtml: '',
   modal: null, modalKey: null
 };
-let hooks = { navigate: () => {}, fullFor: () => '', onLow: () => {}, onProgress: () => {}, onTakeOff: () => {}, flyer: () => null };
+let hooks = { navigate: () => {}, fullFor: () => '', onLow: () => {}, onProgress: () => {}, onTakeOff: () => {}, onRoom: () => {}, flyer: () => null };
 
 // ---------- spring ----------
 
@@ -225,6 +225,7 @@ function settleFlags() {
   setRoom();
   S.full.setAttribute('aria-hidden', String(!open));
   S.card.classList.toggle('open', open);
+  if (open) takeNextPeek();
   rest(open);
   S.card.querySelector('.grabber')?.setAttribute('aria-label',
     open ? (S.labels?.close || 'Close') : tucked ? (S.labels?.show || 'Show') : (S.labels?.open || 'Open'));
@@ -246,7 +247,7 @@ function moveTo(mode, v0 = 0, hold = false) {
   let over = false;
   const stop = glide(S.y, to, v0, pose, () => { over = true; S.stop = null; S.noPeek = false; apply(to); moving(false); settleFlags(); }, hold);
   // Caught mid-flight: everything stays exactly where it was.
-  if (!over) S.stop = () => { S.stop = null; const y = stop(); S.noPeek = false; apply(y); };
+  if (!over) S.stop = () => { S.stop = null; const y = stop(); S.noPeek = false; takeNextPeek(); apply(y); };
 }
 
 // With a page open and still, the orbit behind it stands still too.
@@ -262,6 +263,19 @@ export function prefill(id) {
   S.full.innerHTML = html; S.fullHtml = html; S.fullId = id; S.full.scrollTop = 0;
 }
 
+function setPeek(html, id) {
+  if (html !== S.peekHtml) { S.peek.innerHTML = html; S.peekHtml = html; }
+  S.peekId = id;
+}
+function takeNextPeek() {
+  const n = S.nextPeek; S.nextPeek = null;
+  if (!n) return;
+  const h = S.peekH;
+  setPeek(n.html, n.id);
+  measure(); setRoom();
+  if (S.peekH !== h) hooks.onRoom();
+}
+
 // Called by the app on every render of the orbit or a person's page.
 // parts: { base, peek, peekId, full, fullId, mode ('full' | 'low'), low, labels }
 export function update(app, parts) {
@@ -270,8 +284,11 @@ export function update(app, parts) {
   if (fresh && parts.low) S.low = parts.low;
   const mode = parts.mode === 'full' ? 'full' : S.low;
   if (parts.base !== S.baseHtml) { S.base.innerHTML = parts.base; S.baseHtml = parts.base; S.orbit = S.base.querySelector('.orbit-wrap'); }
-  if (parts.peek !== S.peekHtml) { S.peek.innerHTML = parts.peek; S.peekHtml = parts.peek; }
-  S.peekId = parts.peekId || null;
+  // A page opening may change whom the drawer is about; that waits until the
+  // page covers it, so its text doesn't switch in plain sight.
+  S.nextPeek = null;
+  if (!fresh && mode === 'full' && (S.mode !== 'full' || S.stop)) S.nextPeek = { html: parts.peek, id: parts.peekId || null };
+  else setPeek(parts.peek, parts.peekId || null);
   if (parts.full != null && (parts.full !== S.fullHtml || parts.fullId !== S.fullId)) {
     const sameId = parts.fullId === S.fullId;
     const top = S.full.scrollTop;
