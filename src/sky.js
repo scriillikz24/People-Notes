@@ -116,7 +116,6 @@ function placeSun() {
 }
 
 function follow() {
-  wrap?.classList.toggle('zooming', camera.busy());
   placeSun();
   for (const it of items) { size(it); place(it); }
 }
@@ -125,6 +124,8 @@ function follow() {
 // the sun or on another planet; then it moves above its planet, if there is
 // more room there. (Looked at a few times a second.)
 const NAME_H = 18;
+// Widths measured before the handwriting font arrived are wrong.
+document.fonts?.ready.then(() => { for (const it of items) it.nameW = 0; });
 function freeNames() {
   const u = camera.unitPx();
   const at = items.map(it => { const a = phase.get(it.id); return { x: it.r * Math.cos(a) * u, y: it.r * Math.sin(a) * u, r: it.size * u }; });
@@ -139,14 +140,17 @@ function freeNames() {
       for (const o of [sun, ...at]) {
         if (o === p) continue;
         const dx = Math.max(0, Math.abs(o.x - p.x) - it.nameW), dy = Math.max(0, y0 - o.y, o.y - y0 - NAME_H);
-        sum += Math.max(0, o.r - Math.hypot(dx, dy));
+        sum += Math.max(0, o.r + 3 - Math.hypot(dx, dy));      // (with a little air)
       }
       return sum;
     };
     const below = cover(p.y + d), above = cover(p.y - d - NAME_H);
     // Stay put unless the other side is clearly better; prefer below.
-    const flip = it.above ? below < 0.5 || below < above - 3 : below > 1.5 && above < below - 3;
-    if (flip) { it.above = !it.above; size(it); }
+    const flip = it.above ? below === 0 || below < above - 4 : below > 1 && above < below - 1;
+    if (flip) {                       // it fades in there, not sliding across the planet
+      it.above = !it.above; size(it);
+      if (!reduced()) it.label.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: 'ease-out' });
+    }
   });
 }
 

@@ -49,7 +49,10 @@ function path(from, to, v0) {
 }
 const put = list => { for (const [el, style] of list) Object.assign(el.style, style); };
 
-function glide(from, to, v0, pose, onDone) {
+// hold: something new was just put on the page. Drawing it takes the phone a
+// few frames, and the motion's clock must not run meanwhile, or its beginning
+// is never seen; so it stands at its first frame until that has been drawn.
+function glide(from, to, v0, pose, onDone, hold = false) {
   if (reduced() || (Math.abs(from - to) < 0.5 && Math.abs(v0) < 20)) { put(pose(to)); onDone(); return () => to; }
   const ys = path(from, to, v0), poses = ys.map(pose);
   const duration = (ys.length - 1) * STEP * 1000;
@@ -65,6 +68,10 @@ function glide(from, to, v0, pose, onDone) {
   const lead = anims[0];
   const finish = y => { live = false; put(pose(y)); for (const a of anims) a.cancel(); };
   if (!lead) { finish(to); onDone(); return () => to; }
+  if (hold) {
+    for (const a of anims) a.pause();
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (live) for (const a of anims) a.play(); }));
+  }
   lead.onfinish = () => { if (!live) return; finish(to); onDone(); };
   return () => {
     if (!live) return to;
@@ -214,7 +221,7 @@ function settleFlags() {
     open ? (S.labels?.close || 'Close') : tucked ? (S.labels?.show || 'Show') : (S.labels?.open || 'Open'));
 }
 
-function moveTo(mode, v0 = 0) {
+function moveTo(mode, v0 = 0, hold = false) {
   S.stop?.();                                    // (leaves S.y where it was caught)
   S.mode = mode;
   if (mode !== 'full' && mode !== S.low) { S.low = mode; hooks.onLow(mode); }
@@ -228,7 +235,7 @@ function moveTo(mode, v0 = 0) {
   const flies = mode === 'full' || openness(S.y) > 0;         // (tucking away moves no planet)
   if (flies) hooks.onTakeOff(openness(S.y), S.fullId, S.y - S.yFull, shiftOf(S.y));
   let over = false;
-  const stop = glide(S.y, to, v0, pose, () => { over = true; S.stop = null; S.noPeek = false; apply(to); moving(false); settleFlags(); });
+  const stop = glide(S.y, to, v0, pose, () => { over = true; S.stop = null; S.noPeek = false; apply(to); moving(false); settleFlags(); }, hold);
   // Caught mid-flight: everything stays exactly where it was.
   if (!over) S.stop = () => { S.stop = null; const y = stop(); S.noPeek = false; apply(y); };
 }
@@ -269,7 +276,7 @@ export function update(app, parts) {
     apply(target(mode));
     settleFlags();
   } else if (mode !== wasMode || (!S.stop && Math.abs(S.y - target(mode)) > 1)) {
-    moveTo(mode);
+    moveTo(mode, 0, true);
   } else { setRoom(); if (!S.stop) apply(S.y); }
 }
 
@@ -296,7 +303,7 @@ export function setModal(modal, { force = false } = {}) {
     window.scrollTo(0, 0);
     if (!cur && !reduced()) {
       const H = stageH();
-      slide(el, H, 0, 0);
+      slide(el, H, 0, 0, null, true);
     }
     el.querySelector('[autofocus]')?.focus({ preventScroll: true });
   } else if (cur) {
@@ -317,10 +324,10 @@ function currentY(el) {
 }
 
 const modalPose = el => y => [[el, { transform: `translate3d(0px, ${y.toFixed(2)}px, 0px)` }]];
-function slide(el, from, to, v0, done) {
+function slide(el, from, to, v0, done, hold = false) {
   el._stop?.();
   let over = false;
-  const stop = glide(from, to, v0, modalPose(el), () => { over = true; if (to === 0) el.style.transform = ''; el._stop = null; done?.(); });
+  const stop = glide(from, to, v0, modalPose(el), () => { over = true; if (to === 0) el.style.transform = ''; el._stop = null; done?.(); }, hold);
   if (!over) el._stop = () => { el._stop = null; stop(); };
 }
 
@@ -379,6 +386,9 @@ export function initSheet(h) {
       if (e.cancelable) e.preventDefault();      // no rubber band from Safari
       if (Math.abs(dy) < 5) return;
       g.active = true;
+      // The finger is already some way off. Rather than leap there, catch up
+      // with it over the next few frames.
+      g.lag = dy; g.lagAt = performance.now();
       if (g.kind === 'card') moving(true);
       if (g.kind === 'card' && g.from !== 'full' && S.peekId && S.fullId !== S.peekId) {
         const html = hooks.fullFor(S.peekId);
@@ -389,12 +399,13 @@ export function initSheet(h) {
     if (e.cancelable) e.preventDefault();
     g.samples.push({ t: performance.now(), y: p.clientY });
     if (g.samples.length > 8) g.samples.shift();
+    const eased = dy - g.lag * Math.exp((g.lagAt - performance.now()) / 70);
     if (g.kind === 'modal') {
-      const y = Math.max(0, dy) || -band(Math.max(0, -dy)) * 0.2;
+      const y = Math.max(0, eased) || -band(Math.max(0, -eased)) * 0.2;
       g.el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
       g.cur = y;
     } else {
-      let y = g.start + dy;
+      let y = g.start + eased;
       if (!S.peekId && y < S.yPeek) y = S.yPeek - band(S.yPeek - y) * 0.25;  // empty orbit: nothing to open
       // Touches can come faster than the screen draws: draw once a frame,
       // at the latest position.
@@ -438,8 +449,9 @@ export function initSheet(h) {
     }
     const wasOpen = S.mode === 'full';
     moveTo(mode, v);
-    if (mode === 'full' && !wasOpen) hooks.navigate('#/p/' + S.fullId);
-    else if (mode !== 'full' && wasOpen) hooks.navigate('#/');
+    // The motion gets on its way before the app renders the new place.
+    const to = mode === 'full' && !wasOpen ? '#/p/' + S.fullId : mode !== 'full' && wasOpen ? '#/' : null;
+    if (to) requestAnimationFrame(() => requestAnimationFrame(() => hooks.navigate(to)));
   };
   document.addEventListener('touchend', () => end(false));
   document.addEventListener('touchcancel', () => end(true));

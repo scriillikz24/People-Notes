@@ -669,7 +669,4 @@ button.cell:active, label.cell:active { background: var(--press); }
 /* The big name leaves as the small one comes: never both at once. */
 .full .page-head .name { transition: opacity .15s; }
 .card.titled .full .page-head .name { opacity: 0; }
-/* A name on the orbit moves to the other side of its planet when crowded. */
-.dot-name { transition: transform .45s var(--ease); }
-.zooming .dot-name { transition: none; }
-@media (prefers-reduced-motion: reduce) { .dot-name, .full .page-head .name { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .full .page-head .name { transition: none; } }
