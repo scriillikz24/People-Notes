@@ -183,8 +183,9 @@ export function defs() {
 
 // A fixed sky of faint stars (seeded, so it is the same every time), as its
 // own layer behind the orbit: the planets move every frame, the stars never
-// need drawing again. A few twinkle; they sit on three small layers of
-// their own whose opacity is animated, which costs no drawing either.
+// need drawing again. Eight of them twinkle: each a dot of its own, a few
+// pixels big. (Whole see-through layers of twinkling stars, each far larger
+// than the screen, cost more to blend than everything else together.)
 // pad: also cover this much around the square (for a sky you can pan over),
 // at the same density.
 export function stars(size, count = 70, pad = 0) {
@@ -195,15 +196,19 @@ export function stars(size, count = 70, pad = 0) {
   // Hundreds of separate circles are slow for the browser to handle every
   // frame, so stars of about the same brightness are one path.
   const BRIGHT = [0.3, 0.45, 0.6, 0.75];
-  const layers = [0, 1, 2, 3].map(() => BRIGHT.map(() => ''));
+  const paths = BRIGHT.map(() => '');
+  let dots = '', n = 0;
   for (let i = 0; i < count; i++) {
     const x = rnd() * span - pad, y = rnd() * span - pad;
     const r = 0.35 + rnd() * 0.75, o = 0.25 + rnd() * 0.55;
-    const b = Math.min(3, Math.floor((o - 0.25) / 0.1375));
-    layers[i % 23 === 0 ? 1 + i % 3 : 0][b] += `M${(x - r).toFixed(1)} ${y.toFixed(1)}a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(2 * r).toFixed(2)} 0a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(-2 * r).toFixed(2)} 0`;
+    const pc = v => (v / size * 100).toFixed(1) + '%';
+    if (n < 8 && r > 0.7 && x > 0 && x < size && y > -size * 0.2 && y < size * 1.1) {
+      dots += `<svg class="tw tw${n++ % 3}" width="4" height="4" viewBox="-2 -2 4 4" data-x="${pc(x)}" data-y="${pc(y)}"><circle r="${(r * 0.9).toFixed(2)}" fill="#E8ECF7"/></svg>`;
+      continue;
+    }
+    paths[Math.min(3, Math.floor((o - 0.25) / 0.1375))] += `M${(x - r).toFixed(1)} ${y.toFixed(1)}a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(2 * r).toFixed(2)} 0a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(-2 * r).toFixed(2)} 0`;
   }
-  const svg = (paths, cls) => `<svg${cls} viewBox="0 0 ${size} ${size}" fill="#E8ECF7">${paths.map((d, b) => d ? `<path d="${d}" fill-opacity="${BRIGHT[b]}"/>` : '').join('')}</svg>`;
-  return `<div class="stars" aria-hidden="true">${svg(layers[0], '')}${[1, 2, 3].map(k => svg(layers[k], ` class="tw tw${k - 1}"`)).join('')}</div>`;
+  return `<div class="stars" aria-hidden="true"><svg class="sky-map" viewBox="0 0 ${size} ${size}" fill="#E8ECF7">${paths.map((d, b) => d ? `<path d="${d}" fill-opacity="${BRIGHT[b]}"/>` : '').join('')}</svg>${dots}</div>`;
 }
 
 // The sun: you, at the centre.
@@ -281,8 +286,8 @@ export function moons(list, R) {
 export function moonLayers(list, R, k) {
   if (!list.length) return '';
   const s = moonSize(R), e = s + 0.8, w = +(2 * e * k).toFixed(1);
-  return `<div class="hero-moons" aria-hidden="true">${list.slice(0, 3).map((m, i, all) =>
-    `<svg class="hmoon" width="${w}" height="${w}" viewBox="${-e} ${-e} ${2 * e} ${2 * e}" data-k="${i}" data-n="${all.length}" data-px="${k}" data-half="${w / 2}"><circle class="moon${m.gold ? ' gold' : ''}" r="${s.toFixed(2)}"/></svg>`).join('')}</div>`;
+  return `<span class="hero-moons" aria-hidden="true">${list.slice(0, 3).map((m, i, all) =>
+    `<svg class="hmoon" width="${w}" height="${w}" viewBox="${-e} ${-e} ${2 * e} ${2 * e}" data-k="${i}" data-n="${all.length}" data-px="${k}" data-half="${w / 2}"><circle class="moon${m.gold ? ' gold' : ''}" r="${s.toFixed(2)}"/></svg>`).join('')}</span>`;
 }
 
 // The sky by the clock: dawn 5–8, day 8–17, dusk 17–21, night otherwise.

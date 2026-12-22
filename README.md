@@ -57,28 +57,24 @@ See `src/camera.js`.
 
 ## Keeping it smooth
 
-Each planet is a small drawing of its own (an `<a>` with an inline SVG and an
-HTML name, in `.planets` over the orbit's centre), moved with a CSS transform,
-so orbiting redraws nothing: the GPU slides the layers. The sun is three
-layers too: the halo and corona are soft glows drawn once and only scaled by
-the GPU (the corona breathes by a CSS animation of its layer), the disc is
-drawn sharp. The rings are the one big drawing, and it stays still. While a pinch or zoom animation runs, the planets' drawings are only
-scaled; when it ends, each is resized and drawn again sharp. Planet gradients come from the `<defs>` in the orbit's SVG.
+Measured in WebKit (Safari's engine), nearly all the cost of a frame is
+blending layers, not the app's code. So:
 
-Beyond that, the orbit is kept cheap to draw: the stars
-are a separate layer (merged into a few paths, moved by the compositor when
-panning, twinkling by layer opacity), no SVG element uses `opacity` (it costs
-a compositing node per element; `fill-opacity` and `visibility` don't), the
-corona and sparks are animated in the same loop as the planets, the planets
-are drawn 30 times a second unless a finger or the view is moving, and the
-glass under the headline exists only while the orbit is zoomed or moved.
-
-Opening and closing a page changes only transforms and opacities, which the
-phone's GPU handles without redrawing anything: the two panes (drawer and
-page) and the dimming are layers of their own, and the floating sheet's inset
-and round bottom corners come from a frame that is scaled in while the card
-inside is scaled back out (an animated `clip-path` made Safari repaint the
-whole page every frame).
+- **Motion is handed over.** When the sheet or a form glides by itself,
+  `sheet.js` works out the whole spring up front and gives it to the browser as
+  keyframes (Web Animations; transforms and opacities only). The graphics
+  system plays it, and busy app code can't make it stutter. Following a finger
+  still sets positions directly. `pose(y)` says how everything looks with the
+  card at y; both ways use it.
+- **Few, small layers.** Each planet, moon and spark is a small layer the GPU
+  moves. The stars are one still drawing; the eight that twinkle are dots of
+  their own (big see-through star layers used to cost over half of a frame).
+- **Blur only where it shows.** Only the band under the page's title and the
+  edge over a zoomed orbit blur. Everything else has the glass look without it.
+- **What can't be seen stands still.** Behind an open page the orbit's
+  animations pause; untouched, planets move 30 times a second.
+- No SVG element uses `opacity` (use `fill-opacity`, `visibility`), and clipped
+  boxes have equal corners (Safari masks unequal ones the slow way).
 
 ## A person's page
 

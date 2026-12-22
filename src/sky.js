@@ -34,20 +34,28 @@ const MOON_PERIOD = 7;     // seconds per moon orbit (the inner moon; others a b
 
 // Moons circle their planet on a tilted orbit; on the far side they hide
 // behind it.
+// Each moon is a small layer of its own: the GPU moves it and the planet is
+// not drawn again. px: screen px per unit of the planet's drawing.
 function placeMoons(list, R, clock) {
   for (const m of list) {
     const p = moonPos(R, moonStart(m.k, m.n) + clock * 2 * Math.PI / (MOON_PERIOD * (1 + 0.35 * m.k)));
-    if (m.px) {                                      // a layer of its own: the GPU moves it
-      m.el.style.transform = `translate3d(${(p.x * m.px - m.half).toFixed(2)}px, ${(p.y * m.px - m.half).toFixed(2)}px, 0)`;
-      if (p.behind !== m.behind) { m.behind = p.behind; m.el.style.visibility = p.behind ? 'hidden' : 'visible'; }
-      continue;
-    }
-    m.el.setAttribute('cx', p.x.toFixed(2));
-    m.el.setAttribute('cy', p.y.toFixed(2));
-    m.el.setAttribute('visibility', p.behind ? 'hidden' : 'visible');   // (opacity would cost a compositing node)
+    const half = m.half * m.px / m.drawn;
+    m.el.style.transform = `translate3d(${(p.x * m.px - half).toFixed(2)}px, ${(p.y * m.px - half).toFixed(2)}px, 0)${m.px === m.drawn ? '' : ` scale(${(m.px / m.drawn).toFixed(4)})`}`;
+    if (p.behind !== m.behind) { m.behind = p.behind; m.el.style.visibility = p.behind ? 'hidden' : ''; }
   }
 }
-const moonsOf = root => [...root.querySelectorAll('.moon')].map(el => ({ el, k: +el.dataset.k, n: +el.dataset.n }));
+const moonsOf = root => [...(root?.querySelectorAll('.hmoon') || [])].map(m => ({ el: m, k: +m.dataset.k, n: +m.dataset.n,
+  px: +m.dataset.px, drawn: +m.dataset.px, half: +m.dataset.half, unit: +m.dataset.half / +m.dataset.px, behind: null }));
+// Zooming only scales a moon; at rest it is drawn again at its new size.
+function sizeMoons(it, u) {
+  for (const m of it.moons) {
+    m.px = u;
+    if (camera.busy() && it.moonU) continue;
+    m.drawn = u; m.half = m.unit * u;
+    m.el.setAttribute('width', (2 * m.half).toFixed(1)); m.el.setAttribute('height', (2 * m.half).toFixed(1));
+  }
+  it.moonU = u;
+}
 
 const omega = r => (2 * Math.PI) / (PERIOD * Math.pow(Math.max(r, 30) / R0, 1.5));
 
@@ -66,7 +74,8 @@ function place(it) {
     it.el.style.transform = `translate3d(${X.toFixed(2)}px, ${Y.toFixed(2)}px, 0)`;
   }
   // Light comes from the centre.
-  const deg = Math.round(Math.atan2(C - y, C - x) * 180 / Math.PI);   // (a redraw of this planet only)
+  // (Turning it draws this planet again, so it turns in steps too small to see.)
+  const deg = Math.round(Math.atan2(C - y, C - x) * 60 / Math.PI) * 3;
   if (it.shade && deg !== it.deg) { it.deg = deg; it.shade.setAttribute('transform', `rotate(${deg})`); }
 }
 
@@ -90,6 +99,11 @@ function size(it) {
   sizePart(it.pl, it.B, u, it.st || (it.st = {}));
   const top = (it.size * u + it.gap).toFixed(1);
   if (it.label && top !== it.top) { it.top = top; it.label.style.transform = `translate(-50%, ${top}px)`; }
+  if (it.moons.length && (it.moonU !== u || it.moons[0].drawn !== u)) { sizeMoons(it, u); placeMoons(it.moons, it.size, moonClock); }
+  if (it.spark) {
+    it.spark.at.style.transform = `translate(${(it.spark.x * u).toFixed(2)}px, ${(it.spark.y * u).toFixed(2)}px)`;
+    sizePart(it.spark.svg, 10, u, it.spark);
+  }
 }
 
 // The sun: at the orbit's centre, through the camera.
@@ -213,19 +227,14 @@ function frame(now) {
     }
     for (const g of groups) collide(g);
     for (const it of items) { place(it); if (it.moons.length) placeMoons(it.moons, it.size, moonClock); }
-    pulse(moonClock);
   }
   raf = requestAnimationFrame(frame);
 }
 
-// Follow-up sparks twinkle (2.4 s). (The sun's corona breathes by CSS.)
-let sparks = [];
-const wave = (t, period) => (1 - Math.cos(2 * Math.PI * t / period)) / 2;
-function pulse(t) {
-  if (sparks.length) {
-    const u = wave(t, 2.4), k = (1 - 0.28 * u).toFixed(3), a = (20 * u).toFixed(1), o = (1 - 0.2 * u).toFixed(3);
-    for (const sp of sparks) sp.el.setAttribute('transform', `translate(${sp.x} ${sp.y}) rotate(${a}) scale(${k}) translate(${-sp.x} ${-sp.y})`), sp.el.setAttribute('fill-opacity', o);
-  }
+// A follow-up's spark: a layer on its planet; it twinkles by CSS.
+function sparkOf(a) {
+  const at = a.querySelector('.spark-at');
+  return at ? { at, svg: at.querySelector('.spark-svg'), x: +at.dataset.x, y: +at.dataset.y } : null;
 }
 
 // Called after every render of the orbit. moved: { id, r } of a planet that
@@ -241,13 +250,14 @@ export function attach(el, { moved } = {}) {
       const target = +a.dataset.r;
       if (!phase.has(id)) phase.set(id, +a.dataset.a);
       const pl = a.querySelector('.pl');
-      return { id, el: a, link: a, pl, label: a.querySelector('.dot-name'), shade: pl.querySelector('.shade'), moons: moonsOf(pl),
+      return { id, el: a, link: a, pl, label: a.querySelector('.dot-name'), shade: pl.querySelector('.shade'), moons: moonsOf(a), spark: sparkOf(a),
         target, size: +a.dataset.size, B: +a.dataset.b, gap: +a.dataset.gap, r: old ? old.r : target, w: 0, nudge: 0, boost: old ? old.boost : 0, held: false };
     });
     groupSpeeds();
     sunEl = wrap.querySelector('.sun');
     sunParts = sunEl ? [...sunEl.querySelectorAll('.sun-part')].map(el => ({ el, E: +el.dataset.e, soft: !!el.dataset.soft })) : [];
-    sparks = [...wrap.querySelectorAll('.spark')].map(sp => { const [x, y] = sp.dataset.c.split(' ').map(Number); return { el: sp, x, y }; });
+    // The twinkling stars' places (set here: the page allows no inline styles).
+    for (const d of wrap.querySelectorAll('.tw')) { d.style.left = d.dataset.x; d.style.top = d.dataset.y; }
   }
   if (moved) {
     const it = items.find(x => x.id === moved.id);
@@ -364,7 +374,7 @@ function listen() {
 // while the page is open.
 export function attachHero(el) {
   heroSvg = el || null;
-  heroMoons = el ? [...(el.parentNode?.querySelectorAll('.hmoon') || [])].map(m => ({ el: m, k: +m.dataset.k, n: +m.dataset.n, px: +m.dataset.px, half: +m.dataset.half, behind: null })) : [];
+  heroMoons = el ? moonsOf(el.parentNode) : [];
   heroR = el ? +el.dataset.r : 0;
   if (heroMoons.length) placeMoons(heroMoons, heroR, heroClock);
   if (el && !raf && !reduced()) { last = performance.now(); raf = requestAnimationFrame(frame); }

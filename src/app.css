@@ -78,7 +78,9 @@ a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none
 .sheet-inner { position: absolute; inset: 0; transform-origin: 50% 0; will-change: transform; }
 .card { position: absolute; left: 0; right: 0; margin: 0 auto; max-width: 480px; pointer-events: auto;
   top: calc(var(--safe-top) + 10px); height: calc(100dvh - var(--safe-top) - 10px);
-  overflow: hidden; border-radius: 26px 26px 0 0; will-change: transform;
+  /* All four corners alike (the frame's rounder ones hide the bottom two):
+     Safari clips equal corners on the GPU, unequal ones through a mask. */
+  overflow: hidden; border-radius: 26px; will-change: transform;
   background-image: none; }
 /* Each pane its own layer, so fading between them redraws nothing. */
 .pane, .scrim { will-change: opacity; }
@@ -139,22 +141,19 @@ a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none
 .orbit-wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; will-change: transform; position: relative; }
 /* Same box as the orbit. Its own compositor layer: panning moves it, nothing redraws. */
 .stars { position: absolute; inset: 0; pointer-events: none; will-change: transform; }
-.stars svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.stars .tw { will-change: opacity; }      /* twinkling runs on the compositor */
+.stars .sky-map { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.stars .tw { position: absolute; will-change: opacity; }      /* a few pixels each; twinkling runs on the compositor */
 .orbit-wrap .orbit { pointer-events: auto; position: relative; }   /* above the stars */
 /* Liquid Glass edge: what passes under the headline is blurred more and
-   more towards the top (two layers of frosted glass, the stronger one
-   fading in further up) and dimmed a little, so the text stays readable. */
+   more towards the top (one layer of frosted glass, fading in) and dimmed a little, so the text stays readable. */
 .edge-glass { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--edge-h, 180px) + 28px); z-index: 1; pointer-events: none;
   opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
 /* Blurring costs every frame, so the glass is only there when the orbit is
    zoomed or moved (unzoomed, nothing passes under the headline). */
 .cam-zoomed .edge-glass { opacity: 1; visibility: visible; transition: opacity .3s; }
 .edge-glass i, .edge-glass::after { position: absolute; inset: 0; content: ''; }
-.edge-glass i:nth-child(1) { -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
-  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent); mask-image: linear-gradient(180deg, #000 55%, transparent); }
-.edge-glass i:nth-child(2) { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
-  -webkit-mask-image: linear-gradient(180deg, #000 25%, transparent 65%); mask-image: linear-gradient(180deg, #000 25%, transparent 65%); }
+.edge-glass i { -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  -webkit-mask-image: linear-gradient(180deg, #000 45%, transparent); mask-image: linear-gradient(180deg, #000 45%, transparent); }
 .edge-glass::after { background: linear-gradient(180deg, color-mix(in srgb, var(--sky-a) 86%, transparent) 0%,
   color-mix(in srgb, var(--sky-a) 38%, transparent) 45%, transparent 100%); }
 .bar, .title, .toast, .nudge { position: relative; z-index: 2; }
@@ -170,8 +169,14 @@ a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none
 .you { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); line-height: 1; white-space: nowrap; font-size: 11px; font-weight: 700; color: #8A4A12; }
 /* The sun breathes; a few stars twinkle. */
 @keyframes corona { 50% { transform: scale(1.08); opacity: .85; } }
-/* On the orbit, sky.js twinkles the sparks in step with the planets. */
+/* On the orbit a spark is a small layer of its own that twinkles. */
+.spark-at { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.spark-tw { position: absolute; left: 0; top: 0; width: 0; height: 0; animation: twinkle 2.4s ease-in-out infinite; will-change: transform, opacity; }
+.spark-svg { position: absolute; overflow: visible; }
 .planets .spark { animation: none; }
+/* A page is open and still: the orbit behind it stands still as well. */
+.base.resting .tw, .base.resting .sun-corona, .base.resting .spark-tw,
+.stage.covered .tw, .stage.covered .sun-corona, .stage.covered .spark-tw { animation-play-state: paused; }
 .tw { animation: twinkle-star 4s ease-in-out infinite; }
 .tw1 { animation-delay: -1.3s; } .tw2 { animation-delay: -2.6s; }
 @keyframes twinkle-star { 50% { opacity: .08; } }
@@ -428,7 +433,7 @@ button.cell:active, label.cell:active { background: var(--press); }
 .write { min-height: 100dvh; padding: calc(16px + var(--safe-top)) 24px calc(24px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 12px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .trail, .spark, .toast, .sun-corona, .tw { animation: none; }
+  .trail, .spark, .spark-tw, .toast, .sun-corona, .tw { animation: none; }
   .stage, .stage::after { transition: none; }
 }
 .peek { background-image: var(--paper-img); background-size: auto, auto, 160px 160px; }
@@ -502,7 +507,8 @@ button.cell:active, label.cell:active { background: var(--press); }
 .icon-btn, .glass-chip, .toast:not(.light) {
   background: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,.03) 60%), rgba(255,255,255,.07);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.38), inset 0 0 0 .5px rgba(255,255,255,.16), 0 8px 20px rgba(0,0,0,.35);
-  -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%);
+  /* No blur: only plain sky is ever under them (zoomed, the glass edge has
+     already blurred it), so one would show nothing and cost every frame. */
 }
 .glass-btn { position: relative; width: 44px; height: 44px; border-radius: 22px; border: 0; padding: 0; flex: none;
   display: inline-flex; align-items: center; justify-content: center; color: var(--ink); transition: transform .2s var(--ease); }
@@ -539,20 +545,14 @@ button.cell:active, label.cell:active { background: var(--press); }
 :root[data-theme=dark] .intro-go { color: #1B1F2E; }
 @media (prefers-reduced-motion: reduce) { .intro-list li { animation: none; } }
 
-/* A moving card's glass is frosted without blurring (see sheet.js). */
-.card.moving .glass-btn, .card.moving .glass-bar { -webkit-backdrop-filter: none; backdrop-filter: none; }
-.card.moving .glass-bar, .card.moving .glass-btn:not(.tinted) { background: linear-gradient(180deg, rgba(255,255,255,.3), rgba(255,255,255,0) 55%), var(--glass-solid); }
-/* …and the orbit's glass edge goes while the orbit recedes. */
-/* Under the dimming, the orbit's buttons stop blurring while it recedes. */
-.base.receding .icon-btn, .base.receding .glass-chip, .base.receding .toast { -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* The orbit's glass edge goes while the orbit recedes. */
 .base.receding .edge-glass { opacity: 0; visibility: hidden; transition: opacity .15s, visibility 0s .15s; }
 
 /* ================= A person's page (v3): Apple-style panels on paper,
    Liquid Glass for the controls that float over it. Panels sit on plain
    paper, so they get the glass look (fill, rim, light on the top edge)
    without a blur, which would show nothing different there and cost a lot
-   while scrolling. Only what floats over moving words blurs: the top band,
-   its buttons and the bottom bar. ================= */
+   while scrolling. Only what floats over moving words blurs: the top band. ================= */
 .full { gap: 12px; }
 .full .page-meta { margin: -10px 0 0; font-size: 15px; }
 .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 2px 0 4px; }
@@ -653,3 +653,9 @@ button.cell:active, label.cell:active { background: var(--press); }
 .full > .page-top::before { left: -20px; right: -20px; top: -24px; height: 100px;
   background: linear-gradient(to bottom, var(--paper) 0, var(--paper-a) 45%, var(--paper-0));
   -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent); mask-image: linear-gradient(to bottom, #000 62%, transparent); }
+
+/* The page's own glass: its buttons sit on the band of glass (or on plain
+   paper) and the bottom bar on the paper the page fades into, so a blur of
+   their own would show nothing. Only the band blurs. */
+.full .glass-btn, .full .glass-bar { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.full .actions::before { background: linear-gradient(to bottom, var(--paper-0), var(--paper) 42px); }

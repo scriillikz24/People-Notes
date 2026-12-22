@@ -41,14 +41,14 @@ const rubberS = s => Math.exp(rubber(Math.log(s), 0, Math.log(MAX), 0.3));
 
 // Screen → orbit units of the svg (viewBox is square, centred).
 export function viewPoint(x, y) {
-  const b = svg?.getBoundingClientRect();
+  const b = wrap?.getBoundingClientRect();
   if (!b || !b.width) return null;
   const k = SIZE / Math.min(b.width, b.height);
   return { x: C + (x - (b.left + b.width / 2)) * k, y: C + (y - (b.top + b.height / 2)) * k };
 }
 
 export function screenOf(v) {
-  const b = svg?.getBoundingClientRect();
+  const b = wrap?.getBoundingClientRect();
   if (!b || !b.width) return null;
   const k = Math.min(b.width, b.height) / SIZE;
   return { x: b.left + b.width / 2 + (v.x - C) * k, y: b.top + b.height / 2 + (v.y - C) * k, k };
@@ -67,10 +67,19 @@ export const busy = () => !!(pinch || pan?.active || anim);
 
 // ---------- drawing ----------
 
+let baked = {};                    // the view the rings are drawn at
 function apply() {
   if (!svg) return;
   const { s, tx, ty } = cam;
-  world?.setAttribute('transform', `translate(${(C + tx).toFixed(2)} ${(C + ty).toFixed(2)}) scale(${s.toFixed(4)}) translate(${-C} ${-C})`);
+  // Panning only slides the drawn rings (no redraw); zooming, and coming to
+  // rest, draws them again so their lines stay hairlines.
+  if (busy() && baked.s === s) {
+    svg.style.transform = `translate3d(${((tx - baked.tx) * px).toFixed(2)}px, ${((ty - baked.ty) * px).toFixed(2)}px, 0)`;
+  } else if (baked.s !== s || baked.tx !== tx || baked.ty !== ty || svg.style.transform) {
+    baked = { s, tx, ty };
+    world?.setAttribute('transform', `translate(${(C + tx).toFixed(2)} ${(C + ty).toFixed(2)}) scale(${s.toFixed(4)}) translate(${-C} ${-C})`);
+    svg.style.transform = '';
+  }
   // The stars are a separate layer: moved by the compositor, never redrawn.
   if (sky) sky.style.transform = `translate3d(${(tx * STAR_DEPTH * px).toFixed(1)}px, ${(ty * STAR_DEPTH * px).toFixed(1)}px, 0) scale(${Math.pow(s, STAR_DEPTH).toFixed(4)})`;
   // Names keep their size: undo the zoom on them, and keep the gap under
@@ -104,6 +113,7 @@ export function attach(el) {
       return { el: t, R, gap: +t.dataset.y - R };
     });
     labelS = 0;
+    baked = {};
   }
   // The glass under the headline reaches down to where the orbit starts.
   if (base) base.style.setProperty('--edge-h', `${wrap.offsetTop + parseFloat(getComputedStyle(wrap).paddingTop)}px`);

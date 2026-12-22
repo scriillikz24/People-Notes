@@ -6,13 +6,13 @@ import * as core from './core.js';
 import * as store from './store.js';
 import * as sheet from './sheet.js';
 import * as sky from './sky.js';
-import { defs as planetDefs, stars, sunLayers, planetBody, moons, moonLayers, planetOf, typeFor, glowFor, SCALE, dimFor, TYPES, skyPhase } from './planets.js';
+import { defs as planetDefs, stars, sunLayers, planetBody, moonLayers, planetOf, typeFor, glowFor, SCALE, dimFor, TYPES, skyPhase } from './planets.js';
 import * as hero from './hero.js';
 import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '3.0.0';
+const APP_VERSION = '3.1.0';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null, editEntries: null };
 
@@ -123,7 +123,7 @@ function orbitSvg(state, rows, sparks = new Set()) {
     const when = (status.neverLogged ? t('noTalks') : t('sinceTalked', { n: status.daysSince }))
       + (sparks.has(person.id) ? t('followAria') : '');
     const spark = sparks.has(person.id)
-      ? `<path class="spark" data-c="${(R * 0.8).toFixed(1)} ${(-R * 0.8 - 2).toFixed(1)}" d="${sparkPath(+(R * 0.8).toFixed(1), +(-R * 0.8 - 2).toFixed(1), 7)}"/>` : '';
+      ? `<span class="spark-at" data-x="${(R * 0.8).toFixed(1)}" data-y="${(-R * 0.8 - 2).toFixed(1)}" aria-hidden="true"><span class="spark-tw"><svg class="spark-svg" viewBox="-10 -10 20 20"><path class="spark" d="${sparkPath(0, 0, 7)}"/></svg></span></span>` : '';
     // Room for the glow, moons, rings and spark around the body.
     const B = Math.ceil(Math.max(R * 2.3, R * 1.7 + 4, R * 1.1 + 9, R + 8, 22) + 2);
     const gap = (type === 'saturn' ? 19 : 16) - 15;      // name's top, below the body
@@ -131,9 +131,8 @@ function orbitSvg(state, rows, sparks = new Set()) {
         data-id="${esc(person.id)}" data-r="${p.r.toFixed(2)}" data-a="${p.a.toFixed(4)}" data-size="${R.toFixed(2)}" data-b="${B}" data-gap="${gap}">
       <svg class="pl" viewBox="${-B} ${-B} ${2 * B} ${2 * B}" aria-hidden="true" focusable="false">
         <circle r="${Math.max(R + 8, 22)}" class="hit"/>
-        <g class="body">${planetBody(type, R, { dim: dimFor(status.ratio), glow: look.glow })}${moons(look.moons, R)}</g>
-        ${spark}
-      </svg>
+        <g class="body">${planetBody(type, R, { dim: dimFor(status.ratio), glow: look.glow })}</g>
+      </svg>${moonLayers(look.moons, R, 1)}${spark}
       <span class="dot-name" aria-hidden="true">${esc(shortName(person.name))}</span>
     </a>`;
   }).join('');
@@ -910,7 +909,9 @@ sheet.initSheet({
   // Filled in as soon as the drawer starts moving up, so the page is there.
   fullFor: id => { try { return personPane(store.load(), id); } catch { return ''; } },
   // The person's planet flies between its orbit and the page with the card.
-  onProgress: (p, id, dy) => { hero.progress(p, id, dy); sky.pause(p > 0.01); },
+  onProgress: (p, id, dy, shift) => { hero.progress(p, id, dy, shift); sky.pause(p > 0.01); },
+  onTakeOff: (p, id, dy, shift) => { sky.pause(true); hero.takeOff(p, id, dy, shift); },
+  flyer: hero.flyer,
   // Tucked away or not: kept for the next time the app opens.
   onLow: mode => { try { store.setMeta({ sheetLow: mode }); } catch { /* full storage */ } }
 });

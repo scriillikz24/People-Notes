@@ -22,28 +22,57 @@ const S = {
   peekId: null, fullId: null, fullHtml: '', baseHtml: '', peekHtml: '',
   modal: null, modalKey: null
 };
-let hooks = { navigate: () => {}, fullFor: () => '', onLow: () => {}, onProgress: () => {} };
+let hooks = { navigate: () => {}, fullFor: () => '', onLow: () => {}, onProgress: () => {}, onTakeOff: () => {}, flyer: () => null };
 
 // ---------- spring ----------
 
 // A critically-damped-ish spring, like iOS sheets: no bounce, carries the
-// finger's speed (v0 in px/s).
-function spring(from, to, v0, onFrame, onDone) {
-  if (reduced()) { onFrame(to); onDone(); return () => {}; }
+// finger's speed (v0 in px/s). The whole motion is worked out up front and
+// handed to the browser as keyframes (transforms and opacities only), so the
+// graphics system plays it by itself: nothing the app does meanwhile, such as
+// rendering a page, can make it stutter.
+//
+// pose(y) → [[element, { transform?, opacity? }], …] for the position y.
+// Returns stop(), which freezes the motion where it is and returns that y.
+const STEP = 1 / 60;
+function path(from, to, v0) {
   const response = 0.36, damping = 0.94;
   const k = (2 * Math.PI / response) ** 2, c = 4 * Math.PI * damping / response;
-  let x = from - to, v = v0, last = performance.now(), raf = 0, live = true;
-  const step = now => {
-    if (!live) return;
-    const dt = Math.min(0.064, (now - last) / 1000); last = now;
-    const n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n;
+  const ys = [from], n = 5, h = STEP / n;
+  let x = from - to, v = v0;
+  while (ys.length < 90 && (Math.abs(x) > 0.2 || Math.abs(v) > 12)) {
     for (let i = 0; i < n; i++) { v += (-k * x - c * v) * h; x += v * h; }
-    if (Math.abs(x) < 0.5 && Math.abs(v) < 20) { onFrame(to); live = false; onDone(); return; }
-    onFrame(to + x);
-    raf = requestAnimationFrame(step);
+    ys.push(to + x);
+  }
+  ys.push(to);
+  return ys;
+}
+const put = list => { for (const [el, style] of list) Object.assign(el.style, style); };
+
+function glide(from, to, v0, pose, onDone) {
+  if (reduced() || (Math.abs(from - to) < 0.5 && Math.abs(v0) < 20)) { put(pose(to)); onDone(); return () => to; }
+  const ys = path(from, to, v0), poses = ys.map(pose);
+  const duration = (ys.length - 1) * STEP * 1000;
+  put(poses[0]);
+  const anims = [];
+  poses[0].forEach(([el, first], i) => {
+    const keys = Object.keys(first).filter(key => poses.some(p => p[i][1][key] !== first[key]));
+    if (!keys.length) return;
+    const frames = poses.map(p => Object.fromEntries(keys.map(key => [key, p[i][1][key]])));
+    anims.push(el.animate(frames, { duration, easing: 'linear', fill: 'both' }));
+  });
+  let live = true;
+  const lead = anims[0];
+  const finish = y => { live = false; put(pose(y)); for (const a of anims) a.cancel(); };
+  if (!lead) { finish(to); onDone(); return () => to; }
+  lead.onfinish = () => { if (!live) return; finish(to); onDone(); };
+  return () => {
+    if (!live) return to;
+    const f = Math.min(ys.length - 1, Math.max(0, (lead.currentTime || 0) / 1000 / STEP)), n = Math.floor(f);
+    const y = n >= ys.length - 1 ? to : ys[n] + (ys[n + 1] - ys[n]) * (f - n);
+    finish(y);
+    return y;
   };
-  raf = requestAnimationFrame(step);
-  return () => { live = false; cancelAnimationFrame(raf); };
 }
 
 // Past the ends the card still moves, but less and less (like iOS).
@@ -81,7 +110,7 @@ function ensureStage(app) {
   return true;
 }
 
-export function destroy() { S.stop?.(); S.stop = null; S.mounted = false; }
+export function destroy() { S.stop?.(); S.stop = null; hooks.onProgress(0, null, 0, 0); S.mounted = false; }
 
 function measure() {
   S.yFull = parseFloat(getComputedStyle(S.card).top) || 0;
@@ -90,7 +119,7 @@ function measure() {
   S.minH = 30 + (S.stage.querySelector('.safe-probe')?.offsetHeight || 0);   // grabber + home bar
   S.yPeek = Math.max(S.yFull + 120, H - S.peekH);
   S.cardH = S.card.offsetHeight;
-  S.W = S.frame.offsetWidth || window.innerWidth; S.H = H; S.inset = null;
+  S.W = S.frame.offsetWidth || window.innerWidth; S.H = H;
   S.yMin = Math.max(S.yPeek + 40, H - S.minH);
 }
 
@@ -108,47 +137,53 @@ const target = mode => (mode === 'full' ? S.yFull : mode === 'min' ? S.yMin : S.
 // about its top centre. (hero.js uses this too, so it reads no layout.)
 export const recede = p => ({ scale: 1 - 0.07 * p, dy: p * 8 });
 
-// While the card moves, its glass stops blurring what is under it (a blur
-// redone every frame is the costliest thing on the page); it comes back
-// when the card comes to rest.
+// While the card moves, the page's band of glass stops blurring what is
+// under it; it comes back when the card comes to rest.
 function moving(on) {
   if (S.moving === on) return;
   S.moving = on;
   S.card.classList.toggle('moving', on);
 }
 
-function apply(y) {
-  S.y = y;
-  S.card.style.transform = `translate3d(0, ${(y - S.yFull).toFixed(2)}px, 0)`;
+// How far open the page is at y: 0 resting low, 1 open.
+const openness = y => clamp((S.yPeek - y) / Math.max(1, S.yPeek - S.yFull));
+// How far the orbit glides down as the drawer tucks away.
+const tuckOf = y => clamp((y - S.yPeek) / Math.max(1, S.yMin - S.yPeek));   // 0 drawer, 1 tucked away
+const shiftOf = y => tuckOf(y) * (S.peekH - S.minH) / 2;
+
+// What everything looks like with the card at y.
+function pose(y) {
+  const p = openness(y), r = recede(p), tuck = tuckOf(y);
   // Resting low it floats, inset with round corners like an iOS 26 sheet;
   // opening, it grows to the screen's edges. The card sits in a frame with
   // round corners that is scaled in a little, and the card is scaled back out
   // by the same amount: the corners move in, the card's contents don't change.
   // Only transforms change, so the phone's GPU does it without redrawing the
   // page (a clip-path redone every frame made it repaint the whole page).
-  const lowness = clamp((y - S.yFull) / Math.max(1, S.yPeek - S.yFull));
-  const m = +(8 * lowness).toFixed(2);
-  if (m !== S.inset) {
-    S.inset = m;
-    const sx = (S.W - 2 * m) / S.W, sy = (S.H - m) / S.H;
-    S.frame.style.transform = m ? `scale(${sx.toFixed(5)}, ${sy.toFixed(5)})` : '';
-    S.inner.style.transform = m ? `scale(${(1 / sx).toFixed(5)}, ${(1 / sy).toFixed(5)})` : '';
-  }
-  const span = Math.max(1, S.yPeek - S.yFull);
-  const p = clamp((S.yPeek - y) / span);            // 0 resting low, 1 open
-  const r = recede(p);
-  S.base.style.transform = `translate3d(0, ${r.dy.toFixed(2)}px, 0) scale(${r.scale.toFixed(4)})`;
-  S.scrim.style.opacity = (p * 0.45).toFixed(3);
-  // One after the other, so the two never show at once.
-  const tuck = clamp((y - S.yPeek) / Math.max(1, S.yMin - S.yPeek));   // 0 drawer, 1 tucked away
-  S.peek.style.opacity = Math.min(clamp(1 - p / 0.2), clamp(1 - tuck * 1.6)).toFixed(3);
-  if (S.orbit) {
-    const shift = tuck * (S.peekH - S.minH) / 2;
-    S.orbit.style.transform = `translate3d(0, ${shift.toFixed(2)}px, 0)`;
-  }
-  hooks.onProgress(p, S.fullId, y - S.yFull);
-  // Never quite 0: a layer that is fully transparent may not be drawn ahead.
-  S.full.style.opacity = Math.max(0.002, clamp((p - 0.2) / 0.38)).toFixed(3);
+  const m = 8 * clamp((y - S.yFull) / Math.max(1, S.yPeek - S.yFull));
+  const sx = (S.W - 2 * m) / S.W, sy = (S.H - m) / S.H;
+  const list = [
+    [S.card, { transform: `translate3d(0px, ${(y - S.yFull).toFixed(2)}px, 0px)` }],
+    [S.frame, { transform: `scale(${sx.toFixed(5)}, ${sy.toFixed(5)})` }],
+    [S.inner, { transform: `scale(${(1 / sx).toFixed(5)}, ${(1 / sy).toFixed(5)})` }],
+    [S.base, { transform: `translate3d(0px, ${r.dy.toFixed(2)}px, 0px) scale(${r.scale.toFixed(4)})` }],
+    [S.scrim, { opacity: (p * 0.45).toFixed(3) }],
+    // One after the other, so the two never show at once.
+    [S.peek, { opacity: Math.min(clamp(1 - p / 0.2), clamp(1 - tuck * 1.6)).toFixed(3) }],
+    // Never quite 0: a layer that is fully transparent may not be drawn ahead.
+    [S.full, { opacity: Math.max(0.002, clamp((p - 0.2) / 0.38)).toFixed(3) }]
+  ];
+  if (S.orbit) list.push([S.orbit, { transform: `translate3d(0px, ${shiftOf(y).toFixed(2)}px, 0px)` }]);
+  const flyer = hooks.flyer(p, y - S.yFull, shiftOf(y));      // the planet on its way
+  if (flyer) list.push(flyer);
+  return list;
+}
+
+// Put everything where the card at y wants it (following a finger).
+function apply(y) {
+  S.y = y;
+  hooks.onProgress(openness(y), S.fullId, y - S.yFull, shiftOf(y));
+  put(pose(y));
 }
 
 function settleFlags() {
@@ -159,19 +194,29 @@ function settleFlags() {
   setRoom();
   S.full.setAttribute('aria-hidden', String(!open));
   S.card.classList.toggle('open', open);
+  rest(open);
   S.card.querySelector('.grabber')?.setAttribute('aria-label',
     open ? (S.labels?.close || 'Close') : tucked ? (S.labels?.show || 'Show') : (S.labels?.open || 'Open'));
 }
 
 function moveTo(mode, v0 = 0) {
-  S.stop?.();
+  S.stop?.();                                    // (leaves S.y where it was caught)
   S.mode = mode;
   if (mode !== 'full' && mode !== S.low) { S.low = mode; hooks.onLow(mode); }
   if (mode === 'full') { S.full.inert = false; S.peek.inert = true; }
   const to = target(mode);
   moving(true);
-  S.stop = spring(S.y, to, v0, apply, () => { S.stop = null; moving(false); settleFlags(); });
+  rest(false);
+  const flies = mode === 'full' || openness(S.y) > 0;         // (tucking away moves no planet)
+  if (flies) hooks.onTakeOff(openness(S.y), S.fullId, S.y - S.yFull, shiftOf(S.y));
+  let over = false;
+  const stop = glide(S.y, to, v0, pose, () => { over = true; S.stop = null; apply(to); moving(false); settleFlags(); });
+  // Caught mid-flight: everything stays exactly where it was.
+  if (!over) S.stop = () => { S.stop = null; apply(stop()); };
 }
+
+// With a page open and still, the orbit behind it stands still too.
+function rest(on) { S.base.classList.toggle('resting', on); }
 
 // Put a person's page in place before it opens (it is hidden while the
 // drawer rests), so the opening only has to move it: nothing is built or
@@ -242,20 +287,23 @@ export function setModal(modal, { force = false } = {}) {
     S.stage.inert = false;
     if (cur.dataset.gone) return;           // already sliding away; it removes itself
     if (reduced()) { cur.remove(); return; }
+    cur._stop?.();
     const from = currentY(cur);
     slide(cur, from, window.innerHeight + 40, 0, () => cur.remove());
   }
 }
 
 function currentY(el) {
-  const m = /translate3d\(0px?, (-?[\d.]+)px/.exec(el.style.transform || '');
+  const m = /translate3d\(0(?:px)?, (-?[\d.]+)px/.exec(el.style.transform || '');
   return m ? parseFloat(m[1]) : 0;
 }
 
+const modalPose = el => y => [[el, { transform: `translate3d(0px, ${y.toFixed(2)}px, 0px)` }]];
 function slide(el, from, to, v0, done) {
   el._stop?.();
-  el._stop = spring(from, to, v0, y => { el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`; },
-    () => { if (to === 0) el.style.transform = ''; el._stop = null; done?.(); });
+  let over = false;
+  const stop = glide(from, to, v0, modalPose(el), () => { over = true; if (to === 0) el.style.transform = ''; el._stop = null; done?.(); });
+  if (!over) el._stop = () => { el._stop = null; stop(); };
 }
 
 // ---------- gestures ----------
