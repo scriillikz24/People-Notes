@@ -35,6 +35,7 @@ let hooks = { navigate: () => {}, fullFor: () => '', onLow: () => {}, onProgress
 // pose(y) → [[element, { transform?, opacity? }], …] for the position y.
 // Returns stop(), which freezes the motion where it is and returns that y.
 const STEP = 1 / 60;
+const HOLD = 50;          // ms
 function path(from, to, v0) {
   const response = 0.36, damping = 0.94;
   const k = (2 * Math.PI / response) ** 2, c = 4 * Math.PI * damping / response;
@@ -58,24 +59,27 @@ function glide(from, to, v0, pose, onDone, hold = false) {
   const duration = (ys.length - 1) * STEP * 1000;
   put(poses[0]);
   const anims = [];
-  poses[0].forEach(([el, first], i) => {
-    const keys = Object.keys(first).filter(key => poses.some(p => p[i][1][key] !== first[key]));
-    if (!keys.length) return;
-    const frames = poses.map(p => Object.fromEntries(keys.map(key => [key, p[i][1][key]])));
-    anims.push(el.animate(frames, { duration, easing: 'linear', fill: 'both' }));
-  });
-  let live = true;
-  const lead = anims[0];
+  let live = true, lead = null;
+  const start = () => {
+    poses[0].forEach(([el, first], i) => {
+      const keys = Object.keys(first).filter(key => poses.some(p => p[i][1][key] !== first[key]));
+      if (!keys.length) return;
+      const frames = poses.map(p => Object.fromEntries(keys.map(key => [key, p[i][1][key]])));
+      anims.push(el.animate(frames, { duration, easing: 'linear', fill: 'both', delay: hold ? HOLD : 0 }));
+    });
+    lead = anims[0];
+    if (lead) lead.onfinish = () => { if (!live) return; finish(to); onDone(); };
+    else { finish(to); onDone(); }
+  };
   const finish = y => { live = false; put(pose(y)); for (const a of anims) a.cancel(); };
-  if (!lead) { finish(to); onDone(); return () => to; }
-  if (hold) {
-    for (const a of anims) a.pause();
-    requestAnimationFrame(() => requestAnimationFrame(() => { if (live) for (const a of anims) a.play(); }));
-  }
-  lead.onfinish = () => { if (!live) return; finish(to); onDone(); };
+  // The new content is drawn first, then the motion is set up, resting on its
+  // first frame for a moment (a delay, not a pause: a paused motion could make
+  // the phone show a layer as it was before).
+  if (hold) requestAnimationFrame(() => { if (live) start(); });
+  else start();
   return () => {
     if (!live) return to;
-    const f = Math.min(ys.length - 1, Math.max(0, (lead.currentTime || 0) / 1000 / STEP)), n = Math.floor(f);
+    const f = Math.min(ys.length - 1, Math.max(0, ((lead?.currentTime || 0) - (hold ? HOLD : 0)) / 1000 / STEP)), n = Math.floor(f);
     const y = n >= ys.length - 1 ? to : ys[n] + (ys[n + 1] - ys[n]) * (f - n);
     finish(y);
     return y;

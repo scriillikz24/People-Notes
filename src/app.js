@@ -12,7 +12,7 @@ import { SIZE, C, YOU_R, DOT_R, RINGS, layout, radiusFor } from './orbit.js';
 import { t, setLang, detectLang, getLang, LANGS, formatSince, formatRhythm, longDate, dayMonth, shortDate, monthYear, birthdayText, todayLong, onWeekday, monthNames } from './i18n.js';
 
 // Keep in step with VERSION in sw.js; shown on the backup screen.
-const APP_VERSION = '3.1.3';
+const APP_VERSION = '3.1.4';
 const app = document.getElementById('app');
 const ui = { toast: null, move: null, editEntries: null };
 
@@ -636,15 +636,15 @@ function cardFor(state, r) {
 
 function render({ force = false } = {}) {
   const r = parseRoute();
-  if (!r) { location.hash = '#/'; return; }
+  if (!r) { setHash('#/'); return; }
   try {
     const state = store.load();
-    if (r.person && !state.people.some(p => p.id === r.person)) { location.hash = '#/'; return; }
+    if (r.person && !state.people.some(p => p.id === r.person)) { setHash('#/'); return; }
     if (ui.editEntries && ui.editEntries !== r.person) ui.editEntries = null;    // Edit ends with the page
     let card = r.card ? cardFor(state, r) : null;
     // First time the app opens: the welcome sheet, over the orbit.
     if (!card && !store.meta().introSeen) card = { ...introCard(location.hash || '#/'), key: 'intro' };
-    if (r.card && !card) { location.hash = r.person ? '#/p/' + r.person : '#/'; return; }
+    if (r.card && !card) { setHash(r.person ? '#/p/' + r.person : '#/'); return; }
     const rows = core.board(state, today());
     const peek = peekPane(state, rows);
     // A page under a card stays open behind it.
@@ -701,7 +701,19 @@ document.addEventListener('pointerdown', e => {
   if (id) { clearTimeout(prefillTimer); sheet.prefill(id); }
 }, { passive: true });
 
-function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
+// On the Home Screen the app keeps no browser history. With one, iOS offers
+// its own swipe back from the screen's edge, which first shows a saved
+// picture of the previous screen: an old frame flashing by. (In a browser
+// tab, Back keeps working.)
+const alone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+function setHash(hash) { if (alone) location.replace(hash); else location.hash = hash; }
+function go(hash) { if (location.hash === hash) render(); else setHash(hash); }
+document.addEventListener('click', e => {
+  const a = e.target.closest?.('a[href^="#/"]');
+  if (!a || !alone || e.defaultPrevented) return;
+  e.preventDefault();
+  go(a.getAttribute('href'));
+});
 
 function showError(form, msg) { const e = form.querySelector('.error'); e.textContent = msg; e.hidden = false; e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
 

@@ -64,7 +64,8 @@ blending layers, not the app's code. So:
   `sheet.js` works out the whole spring up front and gives it to the browser as
   keyframes (Web Animations; transforms and opacities only). The graphics
   system plays it, and busy app code can't make it stutter. Following a finger
-  still sets positions directly. `pose(y)` says how everything looks with the
+  still sets positions directly. New content is drawn before the motion starts
+  (a short delay, never a paused animation). `pose(y)` says how everything looks with the
   card at y; both ways use it.
 - **Few, small layers.** Each planet, moon and spark is a small layer the GPU
   moves. The stars are one still drawing; the eight that twinkle are dots of
