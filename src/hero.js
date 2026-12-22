@@ -48,7 +48,11 @@ export function takeOff(p, id, cardDy = 0, shift = 0) {
   // it flies would redraw the planet every frame; on a small orbit planet
   // the switch can't be seen.
   el.querySelector('.shade')?.setAttribute('transform', `rotate(${HEADER_LIGHT})`);
-  fly = { id, el, origin, from, to, R, shift };
+  // The rising card's header passes the planet's height at p = meet. The
+  // planet waits on its orbit until about then, and rides along from there
+  // (blending evenly all the way would swing it below its orbit and back).
+  const meet = Math.min(0.75, Math.max(0.25, 1 - (from.y - to.y) / sheet.travel()));
+  fly = { id, el, origin, from, to, R, shift, meet };
   el.style.transform = where(p, cardDy, shift);
   document.body.appendChild(el);
   header.classList.add('away');
@@ -62,8 +66,9 @@ function where(p, cardDy, shift) {
   const from = { x: o.x + (fly.from.x - o.x) * r.scale, y: o.y + (fly.from.y + shift - fly.shift - o.y) * r.scale + r.dy, r: fly.from.r * r.scale };
   // …and where the header is on the moving card.
   const to = { x: fly.to.x, y: fly.to.y + cardDy, r: fly.to.r };
-  const x = lerp(from.x, to.x, p), y = lerp(from.y, to.y, p);
-  const s = lerp(from.r, to.r, p) / fly.R;       // the copy is 160×108 px at scale 1
+  const t = Math.min(1, Math.max(0, (p - fly.meet + 0.25) / 0.5)), w = t * t * (3 - 2 * t);
+  const x = lerp(from.x, to.x, w), y = lerp(from.y, to.y, w);
+  const s = lerp(from.r, to.r, w) / fly.R;       // the copy is 160×108 px at scale 1
   return `translate3d(${(x - 80 * s).toFixed(2)}px, ${(y - 54 * s).toFixed(2)}px, 0px) scale(${s.toFixed(4)})`;
 }
 

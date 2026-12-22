@@ -148,6 +148,8 @@ const target = mode => (mode === 'full' ? S.yFull : mode === 'min' ? S.yMin : S.
 // Everything follows the card's position.
 // The orbit recedes behind an opening page: a little down and smaller,
 // about its top centre. (hero.js uses this too, so it reads no layout.)
+// How far the card travels between resting low and open.
+export const travel = () => Math.max(1, S.yPeek - S.yFull);
 export const recede = p => ({ scale: 1 - 0.07 * p, dy: p * 8 });
 
 // While the card moves, the page's band of glass stops blurring what is
@@ -195,8 +197,8 @@ function pose(y) {
 // Put everything where the card at y wants it (following a finger).
 function apply(y) {
   S.y = y;
+  put(pose(y));                       // first: a planet taking off measures what is on screen
   hooks.onProgress(openness(y), S.fullId, y - S.yFull, shiftOf(y));
-  put(pose(y));
 }
 
 function settleFlags() {

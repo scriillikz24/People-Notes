@@ -218,11 +218,14 @@ a, button, label, .bar, .navbar, .orbit, .chip, .seg { -webkit-user-select: none
 /* The page planet's moons: layers of their own over it (sky.js moves them). */
 .hero-moons { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
 .hmoon { position: absolute; left: 0; top: 0; overflow: visible; will-change: transform; }
-.hero-planet.away + .hero-moons { display: none; }
+.hero-planet.away + .hero-moons { opacity: 0; transition: none; }
 .hero-planet { width: 200px; height: 135px; overflow: visible; display: block; }
 .hero-planet.away { visibility: hidden; }
 .hero-fly { position: fixed; left: 0; top: 0; width: 160px; height: 108px; z-index: 40; transform-origin: 0 0; pointer-events: none; overflow: visible; will-change: transform; }
-.planet.flying { visibility: hidden; }
+/* In flight the planet leaves its name behind; moons come back softly. */
+.planet.flying .pl { visibility: hidden; }
+.planet .hero-moons, .planet .spark-at, .hero-moons { transition: opacity .3s; }
+.planet.flying .hero-moons, .planet.flying .spark-at { opacity: 0; transition: none; }
 .page-head { display: flex; justify-content: center; }
 .page-head .name { margin: 0; font-size: 44px; line-height: 1; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
 .page-meta { margin: -8px 0 0; font-size: 15px; color: var(--label-2); text-align: center; }
